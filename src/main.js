@@ -27,6 +27,7 @@ import { buildProps } from './props.js';
 import { buildAvatar } from './avatar.js';
 import { buildPlayer } from './player.js';
 import { createLobby } from './lobby.js';
+import { createZombies } from './zombies.js';
 import './styles.css';
 import './lobby.css';
 
@@ -80,6 +81,8 @@ async function boot(report){
   await report('Map');
   const map = world.map = createMap({ getHeight, beachMask, vnoise, forestTrees: world.forestTrees, TENT2: world.TENT2, people: world.people, player,
     getYaw: () => world.yaw, getEntered: () => world.entered, lockPointer: () => input.lock(), getMushrooms: () => world.mushrooms });
+
+  world.zombies = createZombies(world);
 
   // without real shadows a soft disc keeps the player on the ground
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ map: world.glowTex, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
@@ -137,6 +140,7 @@ async function boot(report){
       world.updateWeather(dt, height);
       phys.step(dt, world.playerStep);
       world.playerFrame(dt, t);
+      world.zombies.update(dt);
       updateRainGain(); updateAir(t);
     }
     if(!world.entered || fly < 1){                 // title view, and the flight from it to the player
@@ -213,7 +217,7 @@ async function boot(report){
 }
 
 // ================= title and loading =================
-const STEPS = 24, bar = document.getElementById('bar'), stepEl = document.getElementById('step'), btn = document.getElementById('enter');
+const STEPS = 24, bar = document.getElementById('bar'), stepEl = document.getElementById('step');
 let done = 0, world = null;
 const report = label => { done++; bar.style.transform = `scaleX(${Math.min(1, done/STEPS)})`; stepEl.textContent = label; return new Promise(r => setTimeout(r, 0)); };
 async function start(){
@@ -226,5 +230,6 @@ async function start(){
   }
 }
 createLobby({ openSettings: () => document.getElementById('title-settings').click(), ready: () => !!world });
+const btn = document.getElementById('enter');           // the lobby creates this button
 btn.addEventListener('click', () => world ? world.enter() : location.reload());
 start();
