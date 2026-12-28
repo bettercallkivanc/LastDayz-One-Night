@@ -26,10 +26,9 @@ import { buildPhysics } from './physics.js';
 import { buildProps } from './props.js';
 import { buildAvatar } from './avatar.js';
 import { buildPlayer } from './player.js';
-import { createLobby } from './lobby.js';
+import { createMenu } from './menu.js';
 import { createZombies } from './zombies.js';
 import './styles.css';
-import './lobby.css';
 
 const host = document.getElementById('forest'), root = document.getElementById('root');
 if(host){ host.appendChild(root); root.classList.add('embed'); }
@@ -105,7 +104,7 @@ async function boot(report){
   let t = 0, n = 0, last = performance.now(), fly = 0, wasFrozen = false;
 
   function titleCamera(k){                         // a slow circle around the camp
-    const a = k*0.05 + 2.2, r = 8.6 + Math.sin(k*0.11)*0.9;
+    const a = 2.2 + Math.sin(k*0.07)*0.07, r = 8.6 + Math.sin(k*0.11)*0.4;      // a gentle sway
     titleP.set(CAMP.x + Math.cos(a)*r, 0, CAMP.z + Math.sin(a)*r);
     titleP.y = groundHeight(titleP.x, titleP.z) + 1.75 + Math.sin(k*0.13)*0.35;
     v.set(CAMP.x - Math.sin(a)*2.4, groundHeight(CAMP.x, CAMP.z) + 1.55, CAMP.z + Math.cos(a)*2.4);
@@ -138,8 +137,7 @@ async function boot(report){
     U.uTime.value = t; U.uWind.value = cur.wind;
     if(dt > 0){
       world.updateWeather(dt, height);
-      phys.step(dt, world.playerStep);
-      world.playerFrame(dt, t);
+      if(world.entered){ phys.step(dt, world.playerStep); world.playerFrame(dt, t); }
       world.zombies.update(dt);
       updateRainGain(); updateAir(t);
     }
@@ -150,6 +148,7 @@ async function boot(report){
       camera.position.lerpVectors(titleP, v.copy(camera.position), k); camera.quaternion.slerpQuaternions(titleQ, camera.quaternion.clone(), k);
       avatar.model.visible = true;
     }
+    if(!world.entered) menu.frame(t); else menu.hide();
     if(!world.entered && Math.abs(camera.fov - 52) > 0.1){ camera.fov = 52; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
 
@@ -206,7 +205,7 @@ async function boot(report){
   }
 
   world.enter = () => { startAudio(); A.ac?.resume?.(); world.entered = true; fly = 0; ui.enter(); input.clear(); input.lock(); };
-  world.leave = () => { world.entered = false; if(document.pointerLockElement) document.exitPointerLock(); ui.leave(); };
+  world.leave = () => { world.entered = false; input.clear(); if(document.pointerLockElement) document.exitPointerLock(); ui.leave(); menu.back(); world.zombies.update(0); };
   await report('Shaders');
   tick(0.016);                                     // compile everything behind the loading screen
   last = performance.now();
@@ -217,19 +216,22 @@ async function boot(report){
 }
 
 // ================= title and loading =================
-const STEPS = 24, bar = document.getElementById('bar'), stepEl = document.getElementById('step');
+const STEPS = 24;
+let bar, stepEl;
 let done = 0, world = null;
 const report = label => { done++; bar.style.transform = `scaleX(${Math.min(1, done/STEPS)})`; stepEl.textContent = label; return new Promise(r => setTimeout(r, 0)); };
 async function start(){
   btn.disabled = true;
   try {
     world = await boot(report);
+    menu.attach(world);
     bar.style.transform = 'scaleX(1)'; root.classList.add('ready'); btn.disabled = false;
   } catch(err) {
     console.error(err); stepEl.textContent = 'Yüklenemedi (yeniden denemek için Oyuna Başla): ' + err.message; btn.disabled = false;
   }
 }
-createLobby({ openSettings: () => document.getElementById('title-settings').click(), ready: () => !!world });
-const btn = document.getElementById('enter');           // the lobby creates this button
+const menu = createMenu();
+bar = document.getElementById('bar'); stepEl = document.getElementById('step');
+const btn = document.getElementById('enter');           // the menu creates this button
 btn.addEventListener('click', () => world ? world.enter() : location.reload());
 start();
