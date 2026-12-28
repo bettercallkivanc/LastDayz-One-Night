@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Forest — an interactive 3D forest camp</title>
+<meta name="description" content="An interactive 3D forest camp at the edge of the sea. Walk the trees, sit by the fire, change the weather and the time of day.">
+<meta name="theme-color" content="#0c1a12">
+<link rel="canonical" href="https://hexjasur.github.io/forest-threejs/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Forest">
+<meta property="og:title" content="Forest — an interactive 3D forest camp">
+<meta property="og:description" content="Walk a wooded island, sit by the fire and find twelve mushrooms.">
+<meta property="og:url" content="https://hexjasur.github.io/forest-threejs/">
+<meta property="og:image" content="https://hexjasur.github.io/forest-threejs/og-image.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A hooded ranger in a meadow beside a forest camp with tents and a fire">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Forest — an interactive 3D forest camp">
+<meta name="twitter:description" content="Walk a wooded island, sit by the fire and find twelve mushrooms.">
+<meta name="twitter:image" content="https://hexjasur.github.io/forest-threejs/og-image.png?v=2">
+<!-- everything the scene needs, requested together while the code is still downloading -->
+<link rel="preload" as="image" crossorigin href="%BASE_URL%textures/grass.jpg">
+<link rel="preload" as="image" crossorigin href="%BASE_URL%textures/dirt_color.jpg">
+<link rel="preload" as="image" crossorigin href="%BASE_URL%textures/dirt_normal.jpg">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/nature/rock1.glb">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/nature/rock2.glb">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/nature/rock3.glb">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/people/men_casual.glb">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/people/women_casual.glb">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/people/men_hoodie.glb">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/people/women_adventurer.glb">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/people/ranger.glb">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/grass.glb">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/nature/flower_white.glb">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/nature/flower_blue.glb">
+<link rel="preload" as="fetch" crossorigin href="%BASE_URL%models/nature/flower_yellow.glb">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="root" id="root">
+
+  <!-- HUD -->
+  <div class="hud">
+    <div class="compass" aria-hidden="true"><div id="compass-in"></div><i></i></div>
+    <div class="top-left">
+      <button type="button" class="hud-btn" id="hud-menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M0 1h16M0 6h11M0 11h16"/></svg><span>Menu</span></button>
+      <span class="hud-clock" id="hud-clock">09:00</span>
+    </div>
+    <div class="top-right"><div class="mush" id="mush" aria-label="Mushrooms found"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10a8 7 0 0 1 16 0z" fill="#d8493c"/><path d="M8 10h4l.8 7H7.200z" fill="#f1e6cf"/><circle cx="7" cy="7" r="1.200" fill="#fff"/><circle cx="12.500" cy="6" r="1.400" fill="#fff"/></svg><b id="mush-n">0</b><span>/ <span id="mush-all">12</span></span></div><output class="fps" id="fps" hidden></output></div>
+    <div class="place" id="place" role="status"><b id="place-name"></b><span id="place-sub"></span></div>
+    <div class="dot" aria-hidden="true"></div>
+    <div class="prompt" id="prompt" role="status"><p><kbd>E</kbd><span id="prompt-text"></span></p><p id="prompt-alt" hidden><kbd>LMB</kbd><span id="prompt-alt-text"></span></p></div>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="stamina" id="stamina" aria-hidden="true"><i></i></div>
+    <div class="hints" id="hints"><span><kbd>WASD</kbd> move</span><span><kbd>Shift</kbd> run</span><span><kbd>Space</kbd> jump</span><span><kbd>C</kbd> sneak</span><span><kbd>E</kbd> interact</span><span><kbd>V</kbd> view</span><span><kbd>M</kbd> map</span></div>
+    <button type="button" class="nav" id="nav" aria-label="Open the map">
+      <canvas id="nav-c" width="600" height="475"></canvas>
+      <svg class="nav-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L20 21 L12 17 L4 21 Z"/></svg>
+      <span class="nav-dist" id="nav-dist"></span>
+      <span class="nav-compass" id="nav-compass"><span>N</span></span>
+    </button>
+    <div class="stick" id="stick" hidden><i></i></div>
+    <div class="touch">
+      <button type="button" id="t-throw" hidden>Throw</button><button type="button" id="t-use">Use</button>
+      <button type="button" id="t-run">Run</button><button type="button" id="t-crouch">Sneak</button><button type="button" id="t-jump">Jump</button>
+    </div>
+  </div>
+
+  <!-- title -->
+  <main class="title" id="title">
+    <div class="title-in">
+      <h1>Forest</h1>
+      <p class="lead">A camp at the edge of the sea. Light the fire, find twelve mushrooms, or just walk until the weather turns.</p>
+      <div class="load"><div class="bar"><i id="bar"></i></div><span id="step" role="status">Preparing</span></div>
+      <div class="title-actions">
+        <button type="button" class="btn primary" id="enter" disabled>Loading</button>
+        <button type="button" class="btn" id="title-settings">Settings</button>
+        <a class="btn" href="https://github.com/hexjasur/forest-threejs" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      </div>
+    </div>
+  </main>
+
+  <!-- map -->
+  <div class="bigmap" id="bigmap" hidden>
+    <div class="card" role="dialog" aria-label="Map">
+      <header><h2>Map</h2><button type="button" class="btn" id="bm-clear">Clear route</button><button type="button" class="btn" id="bm-close">Close</button></header>
+      <canvas id="bm-canvas" width="900" height="640"></canvas>
+      <footer><span><i style="background:#f3e7c4"></i>Tent</span><span><i style="background:#e0584a"></i>People</span><span><i style="background:#ff8a3a"></i>Campfire</span><span><i style="background:#d8342a"></i>Mushroom you passed</span><span><i style="background:#ff3fa4"></i>Destination</span><span class="tip">Click anywhere to set a destination</span></footer>
+    </div>
+  </div>
+
+  <!-- pause menu -->
+  <dialog class="menu" id="menu" aria-labelledby="menu-h">
+    <div class="menu-in">
+      <aside>
+        <h2 id="menu-h"><span class="g">Paused</span><span class="t">Settings</span></h2>
+        <button type="button" class="btn primary" id="m-resume" autofocus><span class="g">Resume</span><span class="t">Back</span></button>
+        <div class="tabs" role="tablist" aria-label="Settings" aria-orientation="vertical">
+          <button type="button" role="tab" id="tab-world" aria-controls="p-world" aria-selected="true">World</button>
+          <button type="button" role="tab" id="tab-graphics" aria-controls="p-graphics" aria-selected="false" tabindex="-1">Graphics</button>
+          <button type="button" role="tab" id="tab-camera" aria-controls="p-camera" aria-selected="false" tabindex="-1">Camera</button>
+          <button type="button" role="tab" id="tab-sound" aria-controls="p-sound" aria-selected="false" tabindex="-1">Sound</button>
+          <button type="button" role="tab" id="tab-keys" aria-controls="p-keys" aria-selected="false" tabindex="-1">Controls</button>
+        </div>
+        <div class="links">
+          <button type="button" class="g" id="m-map">Open map</button>
+          <button type="button" class="g" id="m-unstuck">Return to camp</button>
+          <button type="button" id="m-full">Fullscreen</button>
+          <button type="button" class="g" id="m-title">Main menu</button>
+          <button type="button" id="m-quit">Quit</button>
+        </div>
+      </aside>
+      <div class="panels">
+        <section role="tabpanel" id="p-world" aria-labelledby="tab-world"><div class="field"><span class="lbl" id="l-o-weather">Weather</span><div class="chips" id="o-weather" role="group" aria-labelledby="l-o-weather"></div></div><div class="field"><label for="o-rain">Rain</label><output id="o-rain-v" for="o-rain"></output><input type="range" id="o-rain" min="0" max="100" step="5"></div><div class="field"><span class="lbl" id="l-o-time">Time of day</span><div class="chips" id="o-time" role="group" aria-labelledby="l-o-time"></div></div><div class="field"><label for="o-hour">Clock</label><output id="o-hour-v" for="o-hour"></output><input type="range" id="o-hour" min="0" max="23.9" step="0.1"></div><div class="row"><span id="l-o-cycle">Day and night cycle<small>Time keeps moving while you walk</small></span><button type="button" class="switch" role="switch" aria-checked="false" id="o-cycle" aria-labelledby="l-o-cycle"></button></div><div class="row"><span id="l-o-fire">Campfire</span><button type="button" class="switch" role="switch" aria-checked="false" id="o-fire" aria-labelledby="l-o-fire"></button></div><div class="row"><span id="l-o-birds">Birds</span><button type="button" class="switch" role="switch" aria-checked="false" id="o-birds" aria-labelledby="l-o-birds"></button></div></section>
+        <section role="tabpanel" id="p-graphics" aria-labelledby="tab-graphics" hidden><div class="field"><span class="lbl" id="l-o-quality">Quality</span><div class="chips" id="o-quality" role="group" aria-labelledby="l-o-quality"></div></div><p class="note">Low is for older or weak graphics. High and Ultra need a dedicated card.</p><div class="row"><span id="l-o-dyn">Dynamic resolution<small>Lowers sharpness to keep the frame rate up</small></span><button type="button" class="switch" role="switch" aria-checked="false" id="o-dyn" aria-labelledby="l-o-dyn"></button></div><div class="row"><span id="l-o-fps">Show frame rate</span><button type="button" class="switch" role="switch" aria-checked="false" id="o-fps" aria-labelledby="l-o-fps"></button></div></section>
+        <section role="tabpanel" id="p-camera" aria-labelledby="tab-camera" hidden><div class="field"><label for="o-fov">Field of view</label><output id="o-fov-v" for="o-fov"></output><input type="range" id="o-fov" min="45" max="90" step="1"></div><div class="field"><label for="o-sens">Mouse sensitivity</label><output id="o-sens-v" for="o-sens"></output><input type="range" id="o-sens" min="0.2" max="3" step="0.1"></div><div class="row"><span id="l-o-invert">Invert vertical look</span><button type="button" class="switch" role="switch" aria-checked="false" id="o-invert" aria-labelledby="l-o-invert"></button></div></section>
+        <section role="tabpanel" id="p-sound" aria-labelledby="tab-sound" hidden><div class="row"><span id="l-o-sound">Sound</span><button type="button" class="switch" role="switch" aria-checked="false" id="o-sound" aria-labelledby="l-o-sound"></button></div><div class="field"><label for="o-volume">Volume</label><output id="o-volume-v" for="o-volume"></output><input type="range" id="o-volume" min="0" max="100" step="5"></div></section>
+        <section role="tabpanel" id="p-keys" aria-labelledby="tab-keys" hidden><dl class="keys"><div><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk, or swim</dd></div><div><dt><kbd>Shift</kbd></dt><dd>Run while stamina lasts</dd></div><div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div><div><dt><kbd>C</kbd></dt><dd>Sneak</dd></div><div><dt><kbd>E</kbd></dt><dd>Pick up, sit, light the fire</dd></div><div><dt><kbd>F</kbd></dt><dd>Throw what you carry (or left click)</dd></div><div><dt><kbd>G</kbd></dt><dd>Greet</dd></div><div><dt><kbd>V</kbd></dt><dd>First or third person</dd></div><div><dt><kbd>Wheel</kbd></dt><dd>Camera distance</dd></div><div><dt><kbd>M</kbd></dt><dd>Map</dd></div><div><dt><kbd>Esc</kbd></dt><dd>This menu</dd></div></dl><p class="note">On a phone, drag the left side to walk and the right side to look.</p></section>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="ask" id="quit" aria-labelledby="quit-h">
+    <form method="dialog"><h2 id="quit-h">Leave the forest?</h2><p>Mushrooms you found are not saved.</p><div><button class="btn" value="no" autofocus>Stay</button><button class="btn danger" value="yes">Quit</button></div></form>
+  </dialog>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
