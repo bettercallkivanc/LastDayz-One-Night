@@ -7,4 +7,3 @@ npm install
 npm run dev
 ```
 
-Lisans: kod için `LICENSE`; model ve dokuların kendi koşulları `public/models` içindeki lisans dosyalarındadır.
