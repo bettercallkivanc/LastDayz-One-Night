@@ -26,7 +26,9 @@ import { buildPhysics } from './physics.js';
 import { buildProps } from './props.js';
 import { buildAvatar } from './avatar.js';
 import { buildPlayer } from './player.js';
+import { createLobby } from './lobby.js';
 import './styles.css';
+import './lobby.css';
 
 const host = document.getElementById('forest'), root = document.getElementById('root');
 if(host){ host.appendChild(root); root.classList.add('embed'); }
@@ -215,13 +217,14 @@ const STEPS = 24, bar = document.getElementById('bar'), stepEl = document.getEle
 let done = 0, world = null;
 const report = label => { done++; bar.style.transform = `scaleX(${Math.min(1, done/STEPS)})`; stepEl.textContent = label; return new Promise(r => setTimeout(r, 0)); };
 async function start(){
-  btn.disabled = true; btn.textContent = 'Loading';
+  btn.disabled = true;
   try {
     world = await boot(report);
-    bar.style.transform = 'scaleX(1)'; root.classList.add('ready'); btn.disabled = false; btn.textContent = 'Enter the forest'; btn.focus({ preventScroll: true });
+    bar.style.transform = 'scaleX(1)'; root.classList.add('ready'); btn.disabled = false;
   } catch(err) {
-    console.error(err); stepEl.textContent = 'Could not load: ' + err.message; btn.disabled = false; btn.textContent = 'Reload';
+    console.error(err); stepEl.textContent = 'Yüklenemedi (yeniden denemek için Oyuna Başla): ' + err.message; btn.disabled = false;
   }
 }
+createLobby({ openSettings: () => document.getElementById('title-settings').click(), ready: () => !!world });
 btn.addEventListener('click', () => world ? world.enter() : location.reload());
 start();

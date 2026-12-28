@@ -3,25 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Forest — an interactive 3D forest camp</title>
-<meta name="description" content="An interactive 3D forest camp at the edge of the sea. Walk the trees, sit by the fire, change the weather and the time of day.">
+<title>LasZ</title>
+<meta name="description" content="LasZ — tarayıcıda oynanan 3D hayatta kalma macerası.">
+<meta property="og:title" content="LasZ">
+<meta property="og:image" content="https://bettercallkivanc.github.io/LastDayz-One-Night/lobby.jpg">
 <meta name="theme-color" content="#0c1a12">
-<link rel="canonical" href="https://hexjasur.github.io/forest-threejs/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Forest">
-<meta property="og:title" content="Forest — an interactive 3D forest camp">
-<meta property="og:description" content="Walk a wooded island, sit by the fire and find twelve mushrooms.">
-<meta property="og:url" content="https://hexjasur.github.io/forest-threejs/">
-<meta property="og:image" content="https://hexjasur.github.io/forest-threejs/og-image.png?v=2">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A hooded ranger in a meadow beside a forest camp with tents and a fire">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Forest — an interactive 3D forest camp">
-<meta name="twitter:description" content="Walk a wooded island, sit by the fire and find twelve mushrooms.">
-<meta name="twitter:image" content="https://hexjasur.github.io/forest-threejs/og-image.png?v=2">
 <!-- everything the scene needs, requested together while the code is still downloading -->
 <link rel="preload" as="image" crossorigin href="%BASE_URL%textures/grass.jpg">
 <link rel="preload" as="image" crossorigin href="%BASE_URL%textures/dirt_color.jpg">
@@ -72,18 +60,12 @@
     </div>
   </div>
 
-  <!-- title -->
-  <main class="title" id="title">
-    <div class="title-in">
-      <h1>Forest</h1>
-      <p class="lead">A camp at the edge of the sea. Light the fire, find twelve mushrooms, or just walk until the weather turns.</p>
-      <div class="load"><div class="bar"><i id="bar"></i></div><span id="step" role="status">Preparing</span></div>
-      <div class="title-actions">
-        <button type="button" class="btn primary" id="enter" disabled>Loading</button>
-        <button type="button" class="btn" id="title-settings">Settings</button>
-        <a class="btn" href="https://github.com/hexjasur/forest-threejs" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
-      </div>
-    </div>
+  <!-- lobby: the picture is the menu, the buttons sit on top of it (filled by src/lobby.js) -->
+  <main class="title lobby" id="title">
+    <div class="lb-stage" id="lb-stage"><img src="%BASE_URL%lobby.jpg" alt="LasZ ana menü" width="1173" height="1341"></div>
+    <div class="load lb-load"><div class="bar"><i id="bar"></i></div><span id="step" role="status">Hazırlanıyor</span></div>
+    <dialog class="lb-panel" id="lb-panel"></dialog>
+    <div class="lb-toast" id="lb-toast" role="status"></div>
   </main>
 
   <!-- map -->
@@ -127,7 +109,7 @@
   </dialog>
 
   <dialog class="ask" id="quit" aria-labelledby="quit-h">
-    <form method="dialog"><h2 id="quit-h">Leave the forest?</h2><p>Mushrooms you found are not saved.</p><div><button class="btn" value="no" autofocus>Stay</button><button class="btn danger" value="yes">Quit</button></div></form>
+    <form method="dialog"><h2 id="quit-h">Leave LasZ?</h2><p>Mushrooms you found are not saved.</p><div><button class="btn" value="no" autofocus>Stay</button><button class="btn danger" value="yes">Quit</button></div></form>
   </dialog>
 </div>
 <script type="module" src="/src/main.js"></script>

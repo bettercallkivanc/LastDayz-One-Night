@@ -105,6 +105,7 @@ export function createUI(world){
   function toast(s){ toastEl.textContent = s; toastEl.classList.add('on'); toastT = 2.4; }
   function mushroom(n, all){
     $('mush-n').textContent = n; $('mush').classList.remove('pop'); void $('mush').offsetWidth; $('mush').classList.add('pop');
+    dispatchEvent(new CustomEvent('lasz:mushroom'));
     toast(n === all ? 'All mushrooms found. The forest thanks you.' : `Mushroom ${n} of ${all}`);
   }
   $('mush-all').textContent = '12';
@@ -127,7 +128,7 @@ export function createUI(world){
     }
   }
   function enter(){ $('title').classList.add('gone'); root.classList.add('in-game'); $('hints').classList.add('on'); lastHint = 14; }
-  function leave(){ $('title').classList.remove('gone'); root.classList.remove('in-game'); $('enter').textContent = 'Continue'; }
+  function leave(){ $('title').classList.remove('gone'); root.classList.remove('in-game'); }
   $('title-settings').addEventListener('click', () => { select($('tab-graphics')); syncAll(); menu.showModal(); });
   syncAll();
   return { enter, frame, isOpen, leave, mushroom, pause, prompt, setFire, setWeather, toast, syncAll };
