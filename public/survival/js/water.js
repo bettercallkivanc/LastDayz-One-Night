@@ -2,13 +2,16 @@
 // depth tint, shore foam, rain rings). Nothing is taken from sskaffy/Realistic-Water: it is a Minecraft mod whose
 // licence does not allow reuse here.
 import * as THREE from 'three';
-import { Q, uTime, height, creekX, CREEK_Y, PUDDLES } from './core.js';
+import { Q, uTime, height, creekX, CREEK_Y, PUDDLES, texLoader } from './core.js';
 import { skyU, SKY_GLSL } from './sky.js';
 
+// wave, foam and caustic textures: threejs-environment-water-and-sky (MIT, © 2021 Frederico Gonçalves)
+const tex = f => { const t = texLoader.load('assets/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
 export function createWater(scene, renderer) {
   const U = {
     ...skyU, tBack: { value: null }, tMirror: { value: null }, mirrorMatrix: { value: new THREE.Matrix4() }, useMirror: { value: 0 },
     res: { value: new THREE.Vector2(1, 1) }, rain: { value: 0 },
+    tNormal: { value: tex('water_normal.jpg') }, tFoam: { value: tex('water_foam.jpg') }, tCaustics: { value: tex('water_caustics.jpg') },
     fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
@@ -16,7 +19,7 @@ export function createWater(scene, renderer) {
     vertexShader: `attribute float depth; varying float vDepth; varying vec3 vW; varying vec4 vM; uniform mat4 mirrorMatrix;
       void main(){ vDepth = depth; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vM = mirrorMatrix * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: SKY_GLSL + `
-      uniform sampler2D tBack, tMirror; uniform float useMirror, rain, fogDensity; uniform vec2 res; uniform vec3 fogColor;
+      uniform sampler2D tBack, tMirror, tNormal, tFoam, tCaustics; uniform float useMirror, rain, fogDensity; uniform vec2 res; uniform vec3 fogColor;
       varying float vDepth; varying vec3 vW; varying vec4 vM;
       float waves(vec2 p){ return sn(p * 1.7 + vec2(0.0, -uTime * 0.9)) * 0.6 + sn(p * 4.3 + vec2(uTime * 0.35, -uTime * 1.5)) * 0.28 + sn(p * 9.0 - uTime * 0.7) * 0.12; }
       float rings(vec2 p){ vec2 c = floor(p), f = fract(p) - 0.5; float t = fract(uTime * 1.1 + sh(c)); float d = length(f - (vec2(sh(c + 3.1), sh(c + 9.7)) - 0.5) * 0.5);
@@ -25,7 +28,8 @@ export function createWater(scene, renderer) {
         if(vDepth <= 0.0) discard;
         vec2 p = vW.xz; float e = 0.06;
         float h0 = waves(p), hx = waves(p + vec2(e, 0.0)), hz = waves(p + vec2(0.0, e));
-        vec3 n = vec3((h0 - hx) * 0.9, 1.0, (h0 - hz) * 0.9);
+        vec2 wn = texture2D(tNormal, p * 0.19 + vec2(0.01, -0.07) * uTime).xy + texture2D(tNormal, p * 0.43 + vec2(-0.03, -0.11) * uTime).xy - 1.0;
+        vec3 n = vec3((h0 - hx) * 0.45 + wn.x * 0.3, 1.0, (h0 - hz) * 0.45 + wn.y * 0.3);
         if(rain > 0.01){ vec2 q = p * 2.6; float r0 = rings(q); n.x += (r0 - rings(q + vec2(e, 0.0))) * rain * 0.6; n.z += (r0 - rings(q + vec2(0.0, e))) * rain * 0.6; }
         n = normalize(n);
         vec3 V = normalize(cameraPosition - vW), R = reflect(-V, n); R.y = abs(R.y);
@@ -35,10 +39,12 @@ export function createWater(scene, renderer) {
         vec2 uv = gl_FragCoord.xy / res;
         vec3 bed = texture2D(tBack, uv + n.xz * 0.045 * clamp(vDepth * 2.5, 0.0, 1.0)).rgb;
         float deep = 1.0 - exp(-vDepth * 2.6);
+        float light = texture2D(tCaustics, p * 0.35 + n.xz * 0.2 + vec2(0.02, -0.05) * uTime).r * texture2D(tCaustics, p * 0.27 - vec2(0.03, 0.04) * uTime).r;
+        bed += sunCol * light * 0.55 * (1.0 - deep) * smoothstep(0.03, 0.25, vDepth) * (1.0 - cover * 0.7);
         vec3 body = mix(bed * vec3(0.72, 0.86, 0.8), horizon * vec3(0.1, 0.2, 0.16), deep);
         vec3 c = mix(body, refl, clamp(fres + 0.06, 0.0, 1.0));
         c += sunCol * pow(max(dot(R, sunDir), 0.0), 220.0) * 2.5 * (1.0 - cover * 0.6);
-        float foam = smoothstep(0.16, 0.02, vDepth) * smoothstep(0.42, 0.75, sn(p * 6.0 + vec2(uTime * 0.2, -uTime * 1.1)));
+        float foam = smoothstep(0.22, 0.02, vDepth) * smoothstep(0.2, 0.7, texture2D(tFoam, p * 0.6 + vec2(uTime * 0.03, -uTime * 0.16)).r);
         c = mix(c, horizon * 0.9 + sunCol * 0.25, foam * 0.75);
         float d = length(cameraPosition - vW), f = 1.0 - exp(-pow(d * fogDensity * 1.6, 1.35));
         gl_FragColor = vec4(mix(c, fogColor, f), smoothstep(0.0, 0.05, vDepth));

@@ -97,7 +97,7 @@ export function createSky(scene, renderer, lights) {
     lights.sun.color.copy(now.sun); lights.sun.intensity = now.sunI * (1 - r * 0.7);
     lights.hemi.color.copy(now.hemi); lights.hemi.groundColor.copy(now.ground); lights.hemi.intensity = now.hemiI * (1 - r * 0.15);
     scene.fog.color.copy(now.fog).multiplyScalar(1 - r * 0.2); scene.fog.density = now.fogD * (1 + r * 0.35);
-    scene.environmentIntensity = now.env; renderer.toneMappingExposure = now.exp;
+    scene.environmentIntensity = now.env; renderer.toneMappingExposure = now.exp * (renderer.bright ?? 1);
     sky.rays = now.rays * (1 - r * 0.9);
   }
   function bake(key) {

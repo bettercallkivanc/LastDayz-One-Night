@@ -3,9 +3,10 @@ import { MOBILE, Q, uTime, rnd, height, creekX, CREEK_Y, installFog, canvasTextu
 import { buildWorld, createPost, collide, rayWorld } from './world.js';
 import { createZombies } from './zombies.js';
 import { createWeapon } from './weapon.js';
-import { startAudio, pauseAudio, setRain, sfx } from './audio.js';
+import { startAudio, pauseAudio, setRain, setVolume, sfx } from './audio.js';
 import { TIMES, WEATHERS } from './sky.js';
 import { initHudEdit } from './hudedit.js';
+import { S, initSettings } from './settings.js';
 
 const $ = id => document.getElementById(id);
 installFog();
@@ -21,7 +22,7 @@ const post = createPost(renderer, () => world);
 
 let weapon, zombies, world, scale = 1, state = 'loading', baseFov = 68;
 function resize() {
-  const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, Q.pixel) * scale;
+  const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, Q.pixel * S.res) * scale;
   renderer.setPixelRatio(pr); renderer.setSize(w, h);
   post.resize(Math.round(w * pr), Math.round(h * pr));
   camera.aspect = w / h; baseFov = w < h ? 80 : 68; camera.fov = baseFov; camera.updateProjectionMatrix();
@@ -94,6 +95,7 @@ const player = { pos: new THREE.Vector3(0, 0, 6), vy: 0, yaw: 0, pitch: 0, healt
 const keys = {}, joy = { x: 0, y: 0 };
 let firing = false, aiming = false, ads = 0, sprintToggle = false, lookDX = 0, lookDY = 0, stepT = 0, bob = 0;
 function look(dx, dy, k) {
+  k *= S.sense;
   player.yaw -= dx * k; player.pitch = THREE.MathUtils.clamp(player.pitch - dy * k, -1.35, 1.35);
   lookDX -= dx * k; lookDY -= dy * k;
 }
@@ -281,7 +283,7 @@ function fire() {
     const killed = zombies.damage(hit, dir, (player.perks.ap ? 1.5 : 1) * (player.boost > 0 ? 4 : 1)); sfx.hit(); player.points += 10;
     $('hit').className = killed ? 'on kill' : 'on'; clearTimeout(fire.t); fire.t = setTimeout(() => { $('hit').className = ''; }, 120);
     if (killed) {
-      player.kills++; player.points += hit.head ? 100 : 60; dropLoot(hit.z.root.position);
+      player.kills++; player.points += hit.head ? 100 : 60; killFeed(hit.z.kind, hit.head, hit.head ? 100 : 60); dropLoot(hit.z.root.position);
       if (hit.z.type.hp > 1000) { player.points += 1000; dropPower(hit.z.root.position); } else if (rnd() < 0.07) dropPower(hit.z.root.position); if (hit.head) toast('Kafadan vuruş'); }
   } else if (wall < 110) puff(end, 0x8a7a60, 3, 0.2, 0.8, 2);
   const t = tracers[ti++ % tracers.length], from = new THREE.Vector3(0.17, -0.16, -1.2).applyMatrix4(camera.matrixWorld);
@@ -289,7 +291,19 @@ function fire() {
   player.pitch = Math.min(1.35, player.pitch + 0.008); player.yaw += rnd(-0.004, 0.004);
   zombies.hear(player.pos, 60);
 }
-function onHit(dmg) { player.health -= dmg; player.hurt = 1; sfx.hurt(); navigator.vibrate?.(60); }
+/** red arc pointing at whoever hit you */
+function showDamage(p) {
+  const dx = p.x - player.pos.x, dz = p.z - player.pos.z, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
+  const el = $('dmgdir'); el.style.transform = `rotate(${Math.atan2(dx * c - dz * s, -(dx * s + dz * c))}rad)`;
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+}
+const NAMES_Z = { walker: 'Yürüyen', runner: 'Koşucu', brute: 'İri', crawler: 'Sürünen', boss: 'BOSS' };
+function killFeed(kind, head, points) {
+  const row = document.createElement('div'); row.textContent = `AK-74M ${head ? '◎' : '▸'} ${NAMES_Z[kind]}  +${points}`; if (head) row.className = 'head';
+  $('feed').prepend(row); while ($('feed').children.length > 4) $('feed').lastChild.remove();
+  setTimeout(() => row.remove(), 3500);
+}
+function onHit(dmg, from) { if (from) showDamage(from); player.health -= dmg; player.hurt = 1; sfx.hurt(); if (S.vibrate) navigator.vibrate?.(60); }
 
 function movePlayer(dt) {
   let x = joy.x + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), y = joy.y + (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
@@ -490,6 +504,22 @@ $('shop').addEventListener('close', () => { if (state === 'shop') { setState('pl
 initHudEdit(setState);
 $('credits-btn').onclick = () => $('credits').showModal();
 
+// ---------- settings ----------
+const FAR = Q.far;
+function applySettings() {
+  renderer.bright = S.bright; post.fx = S.fx; Q.far = FAR * S.view; setVolume(S.volume);
+  for (const o of scene.children) {
+    if (o.isDirectionalLight) o.castShadow = S.shadows;
+    if (o.name === 'grass') { o.userData.full ??= o.count; o.count = Math.round(o.userData.full * S.grass); }
+  }
+  torch.castShadow = S.shadows && Q.torchShadow;
+  $('fps').hidden = !S.fps;
+  if (!S.auto) scale = 1;
+  resize();
+  if (state === 'paused') { tick(0.001); draw(); }
+}
+let frames = 0, fpsFrom = performance.now();
+
 // ---------- loop ----------
 let last = performance.now(), slow = 0, fast = 0, menuT = 0;
 function tick(dt) {
@@ -525,8 +555,10 @@ function frame(now) {
   const raw = (now - last) / 1000; last = now;
   if (state === 'paused' || state === 'shop' || state === 'hudedit' || document.hidden) return;
   tick(Math.min(raw, 0.05)); draw();
+  if (++frames && now - fpsFrom > 500) { $('fps').textContent = `${Math.round(frames * 1000 / (now - fpsFrom))} FPS`; frames = 0; fpsFrom = now; }
   // dynamic resolution keeps weak phones smooth
   if (raw > 1 / 36) { slow += raw; fast = 0; } else if (raw < 1 / 55) { fast += raw; slow = 0; }
+  if (!S.auto) return;
   if (slow > 2 && scale > 0.55) { scale -= 0.15; slow = 0; resize(); }
   if (fast > 6 && scale < 1) { scale += 0.15; fast = 0; resize(); }
 }
@@ -538,10 +570,10 @@ async function boot() {
     world = await buildWorld(scene, renderer, step);
     step('Silah'); weapon = await createWeapon(scene.environment);
     step('Zombiler'); zombies = await createZombies(scene);
-    resize(); seedZombies(); weapon.draw();
+    resize(); seedZombies(); weapon.draw(); initSettings(applySettings);
     setState('menu');
     requestAnimationFrame(frame);
-    if (new URLSearchParams(location.search).has('test')) window.__t = { takePower, dropPower, openShop, powers, player, game, zombies, weapon, world, camera, play, fire, spawnOne, draw, tick, setState, startWave, get state() { return state; } };
+    if (new URLSearchParams(location.search).has('test')) window.__t = { S, scene, renderer, takePower, dropPower, openShop, powers, player, game, zombies, weapon, world, camera, play, fire, spawnOne, draw, tick, setState, startWave, get state() { return state; } };
   } catch (err) {
     console.error(err); $('loadtext').textContent = 'Yüklenemedi: ' + err.message + ' — sayfayı yenile.';
   }

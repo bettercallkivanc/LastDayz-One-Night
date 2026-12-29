@@ -233,7 +233,7 @@ async function buildPlants(scene) {
   // grass tufts and ferns around the player: a toroidal patch that wraps as the player walks
   const SPAN = 56, k = 0.5 / tuft.size.y;
   const mat = sway(new THREE.MeshStandardMaterial({ map: tuft.mat.map, alphaTest: 0.35, side: THREE.DoubleSide, color: 0x8d9a74, roughness: 1 }), 0.08 * tuft.size.y, `position.y * ${(1 / tuft.size.y).toFixed(4)}`);
-  const mesh = new THREE.InstancedMesh(tuft.geo, mat, Q.grass); mesh.frustumCulled = false; mesh.receiveShadow = true; scene.add(mesh);
+  const mesh = new THREE.InstancedMesh(tuft.geo, mat, Q.grass); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.name = 'grass'; scene.add(mesh);
   const seeds = Array.from({ length: Q.grass }, () => ({ x: rnd(0, SPAN), z: rnd(0, SPAN), s: rnd(0.5, 1.5), rot: rnd(0, 6.3) }));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   let lx = 1e9, lz = 1e9;
@@ -478,13 +478,13 @@ export function createPost(renderer, world) {
         gl_FragColor = vec4(s, 1.0); }`,
   });
   const final = new THREE.ShaderMaterial({
-    uniforms: { tColor: { value: rt.texture }, tRays: { value: rays.texture }, tBloom: { value: bloomA.texture }, texel: { value: new THREE.Vector2() }, uTime, hurt: { value: 0 } },
+    uniforms: { tColor: { value: rt.texture }, tRays: { value: rays.texture }, tBloom: { value: bloomA.texture }, texel: { value: new THREE.Vector2() }, uTime, hurt: { value: 0 }, fx: { value: 1 } },
     vertexShader: vs, depthTest: false, depthWrite: false,
-    fragmentShader: `uniform sampler2D tColor, tRays, tBloom; uniform vec2 texel; uniform float uTime, hurt; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tColor, tRays, tBloom; uniform vec2 texel; uniform float uTime, hurt, fx; varying vec2 vUv;
       void main(){ vec3 c = texture2D(tColor, vUv).rgb;
         vec3 around = (texture2D(tColor, vUv + vec2(texel.x, 0.0)).rgb + texture2D(tColor, vUv - vec2(texel.x, 0.0)).rgb + texture2D(tColor, vUv + vec2(0.0, texel.y)).rgb + texture2D(tColor, vUv - vec2(0.0, texel.y)).rgb) * 0.25;
-        c = max(c + clamp(c - around, -0.15, 0.15) * 0.6, 0.0);
-        c += texture2D(tRays, vUv).rgb * vec3(1.0, 0.82, 0.58) + texture2D(tBloom, vUv).rgb * 0.5;
+        c = max(c + clamp(c - around, -0.15, 0.15) * 0.6 * fx, 0.0);
+        c += texture2D(tRays, vUv).rgb * vec3(1.0, 0.82, 0.58) + texture2D(tBloom, vUv).rgb * 0.5 * fx;
         float l = dot(c, vec3(0.299,0.587,0.114)); c = mix(vec3(l), c, 0.88 - hurt * 0.6);
         c = max(mix(vec3(0.18), c, 1.08), 0.0);
         c *= mix(vec3(0.9,1.02,1.06), vec3(1.08,1.0,0.9), smoothstep(0.05, 0.9, l));
@@ -499,6 +499,7 @@ export function createPost(renderer, world) {
   const v = new THREE.Vector3(), f = new THREE.Vector3();
   return {
     hurt: final.uniforms.hurt,
+    fx: true,
     resize(w, h) { world()?.water.resize(w, h); rt.setSize(w, h); rays.setSize(w >> 2, h >> 2); bloomA.setSize(w >> 2, h >> 2); bloomB.setSize(w >> 2, h >> 2); final.uniforms.texel.value.set(1 / w, 1 / h); rayMat.uniforms.aspect.value = w / h; },
     render(scene, camera) {
       world().water.render(rt, camera, world().sky);
@@ -508,9 +509,12 @@ export function createPost(renderer, world) {
       rayMat.uniforms.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5);
       rayMat.uniforms.amount.value = THREE.MathUtils.smoothstep(facing, 0.1, 0.65) * world().sky.rays;
       quad.material = rayMat; renderer.setRenderTarget(rays); renderer.render(qs, cam);
+      final.uniforms.fx.value = this.fx ? 1 : 0;
+      if (this.fx) {
       quad.material = blur;
       blur.uniforms.tColor.value = rt.texture; blur.uniforms.cut.value = 1; blur.uniforms.dir.value.set(1.5 / bloomB.width, 0); renderer.setRenderTarget(bloomB); renderer.render(qs, cam);
       blur.uniforms.tColor.value = bloomB.texture; blur.uniforms.cut.value = 0; blur.uniforms.dir.value.set(0, 1.5 / bloomB.height); renderer.setRenderTarget(bloomA); renderer.render(qs, cam);
+      }
       quad.material = final; renderer.setRenderTarget(null); renderer.clear(); renderer.render(qs, cam);
     },
   };

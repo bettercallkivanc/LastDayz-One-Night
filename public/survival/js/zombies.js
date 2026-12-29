@@ -38,7 +38,7 @@ export async function createZombies(scene) {
     });
     const mixer = new THREE.AnimationMixer(body), actions = {};
     for (const [n, c] of Object.entries(clips)) actions[n] = mixer.clipAction(c);
-    const z_ = { type, root, body, mixer, actions, bones, hp: type.hp * tough, state: aware ? 'chase' : 'idle', t: rnd(0, 3), cur: null, flinch: 0, cd: 0, voice: rnd(2, 9), yaw: root.rotation.y };
+    const z_ = { kind: typeName, type, root, body, mixer, actions, bones, hp: type.hp * tough, state: aware ? 'chase' : 'idle', t: rnd(0, 3), cur: null, flinch: 0, cd: 0, voice: rnd(2, 9), yaw: root.rotation.y };
     play(z_, aware ? 'Walk_Root' : 'Idle');
     z_.cur.time = rnd(0, z_.cur.getClip().duration);
     scene.add(root); list.push(z_);

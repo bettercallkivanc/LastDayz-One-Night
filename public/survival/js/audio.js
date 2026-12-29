@@ -1,13 +1,14 @@
 // Sound: the reference game's shot, reload and zombie clips plus synthesised forest ambience.
-let ac, master, noiseBuf;
+let ac, master, noiseBuf, level, volume = 1;
 const buf = {};
 const ctx = () => ac;
 
+export const setVolume = v => { volume = v; if (level) level.gain.value = v; };
 export async function startAudio() {
   if (ac) { ac.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   ac = new AC(); ac.resume();
-  master = ac.createDynamicsCompressor(); master.connect(ac.destination);
+  master = ac.createDynamicsCompressor(); level = ac.createGain(); level.gain.value = volume; master.connect(level).connect(ac.destination);
   noiseBuf = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   wind(380, 0.16, 0.07); wind(1500, 0.035, 0.19);
