@@ -26,26 +26,26 @@ body[data-state=playing] #hud{display:block}
 #hud>*{position:absolute}
 .panel{background:#090b0ee0;border:2px solid #ffffff1f;border-radius:calc(14*var(--u));box-shadow:0 4px 14px #0008}
 .round{pointer-events:auto;display:grid;place-items:center;width:calc(58*var(--u));height:calc(58*var(--u));min-width:34px;min-height:34px;border-radius:50%;background:#16181ccc;border:1px solid #fff3;color:#fff;padding:0;font:700 calc(24*var(--u))/1 system-ui;text-decoration:none}
-#exit{left:max(calc(38*var(--u)),env(safe-area-inset-left));top:calc(26*var(--u))}
-#more{right:max(calc(38*var(--u)),env(safe-area-inset-right));top:calc(26*var(--u))}
-#left{left:max(calc(76*var(--u)),env(safe-area-inset-left));top:calc(116*var(--u));width:calc(184*var(--u));display:flex;flex-direction:column;align-items:center;gap:calc(6*var(--u))}
+#exit{left:max(calc(22*var(--u)),env(safe-area-inset-left));top:calc(14*var(--u))}
+#more{right:max(calc(22*var(--u)),env(safe-area-inset-right));top:calc(14*var(--u))}
+#left{left:max(calc(94*var(--u)),env(safe-area-inset-left));top:calc(14*var(--u));width:calc(184*var(--u));display:flex;flex-direction:column;align-items:center;gap:calc(6*var(--u))}
 #radar{width:calc(166*var(--u));height:calc(166*var(--u))}
 .tag{background:#0b0d10e6;border-radius:99px;padding:0 calc(26*var(--u));font:700 calc(13*var(--u))/1.7 system-ui;letter-spacing:.03em}
 #vitals{width:100%;box-sizing:border-box;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:calc(9*var(--u)) calc(9*var(--u));padding:calc(9*var(--u)) calc(11*var(--u));font:700 calc(15*var(--u)) system-ui}
 .bar{height:calc(11*var(--u));background:#fff2;border-radius:9px;overflow:hidden}
 .bar::after{content:"";display:block;height:100%;width:calc(var(--v,1)*100%);background:var(--c);border-radius:9px}
-#nav{left:50%;transform:translateX(-50%);top:calc(146*var(--u));width:calc(534*var(--u));text-align:center}
+#nav{left:50%;transform:translateX(-50%);top:calc(10*var(--u));width:calc(534*var(--u));text-align:center}
 #compass{display:block;width:100%;height:auto}
 #nav>div{display:flex;justify-content:center;gap:calc(8*var(--u));padding-bottom:calc(7*var(--u))}
 #nav span{background:#ffffff14;border-radius:calc(7*var(--u));padding:calc(2*var(--u)) calc(9*var(--u));font:700 calc(15*var(--u)) system-ui;white-space:nowrap}
-#right{right:max(calc(62*var(--u)),env(safe-area-inset-right));top:calc(146*var(--u));display:flex;flex-direction:column;align-items:flex-end;gap:calc(5*var(--u))}
+#right{right:max(calc(22*var(--u)),env(safe-area-inset-right));top:calc(82*var(--u));display:flex;flex-direction:column;align-items:flex-end;gap:calc(5*var(--u))}
 #pause{width:calc(44*var(--u));height:calc(44*var(--u))}
 #ammo{width:calc(218*var(--u));box-sizing:border-box;padding:calc(6*var(--u)) calc(13*var(--u)) calc(9*var(--u));text-align:right;font:600 calc(17*var(--u)) system-ui}
 #ammo b{font-size:calc(34*var(--u))}
 #clipbar{height:calc(8*var(--u));margin:calc(3*var(--u)) 0 calc(6*var(--u));background:repeating-linear-gradient(90deg,transparent 0 calc(100%/30 - 1.5px),#090b0e calc(100%/30 - 1.5px) calc(100%/30)),linear-gradient(90deg,#f2c21f calc(var(--v,1)*100%),#333 0)}
 #wave{font:700 calc(13.5*var(--u)) system-ui;text-align:center;white-space:nowrap}
 #stamina{left:50%;transform:translateX(-50%);bottom:calc(14*var(--u));width:calc(160*var(--u));height:calc(5*var(--u));opacity:.8}
-#mission{left:50%;top:calc(246*var(--u));transform:translateX(-50%);width:max-content;max-width:50vw;text-align:center;font:700 calc(14*var(--u)) system-ui;color:#ffd96a;text-shadow:0 1px 3px #000}
+#mission{left:50%;top:calc(124*var(--u));transform:translateX(-50%);width:max-content;max-width:50vw;text-align:center;font:700 calc(14*var(--u)) system-ui;color:#ffd96a;text-shadow:0 1px 3px #000}
 #ammostate{left:50%;top:57%;transform:translateX(-50%);white-space:nowrap;font-weight:700;text-shadow:0 1px 3px #000}
 #cross{left:50%;top:50%;width:2px;height:2px;margin:-1px;background:#fff;box-shadow:0 -8px 0 0 #fff,0 -11px 0 0 #fff,0 8px 0 0 #fff,0 11px 0 0 #fff,-8px 0 0 0 #fff,-11px 0 0 0 #fff,8px 0 0 0 #fff,11px 0 0 0 #fff}
 #hit{left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;color:#fff;opacity:0}
@@ -57,7 +57,7 @@ body[data-state=playing] #hud{display:block}
 #toast.on,#banner.on{opacity:1}
 #touch{touch-action:none;z-index:3;--u:min(1px,.175vh,.08vw)}
 @media (pointer:coarse){body[data-state=playing] #touch{display:block}}
-@media (orientation:portrait){#hud,#touch{--u:.19vw!important}#nav{top:calc(92*var(--u))!important;width:52vw!important}#mission{top:calc(196*var(--u))!important}#left,#right{top:calc(230*var(--u))!important}#left{left:8px!important}#right{right:8px!important}}
+@media (orientation:portrait){#hud,#touch{--u:.19vw!important}#nav{top:calc(92*var(--u))!important;width:52vw!important}#mission{top:calc(196*var(--u))!important}#score{top:calc(222*var(--u))!important}#left,#right{top:calc(250*var(--u))!important}#left{left:8px!important}#right{right:8px!important}}
 #touch .rb{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:calc(82*var(--u));height:calc(82*var(--u));border-radius:50%;padding:0;font:700 calc(13*var(--u)) system-ui;background:#15171bb8;border:2px solid #ffffff40;touch-action:none}
 #touch .rb svg{width:45%;height:45%;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;pointer-events:none}
 #touch .rb svg .f{fill:#fff;stroke:none}
@@ -75,7 +75,7 @@ body[data-state=playing] #hud{display:block}
 #stick i{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#fff6}
 dialog{max-width:min(560px,92vw);max-height:80vh;overflow:auto;background:#10171a;color:#e8e4d8;border:1px solid #fff3;border-radius:10px;font-size:13px;touch-action:pan-y;user-select:text}
 dialog a{color:#9fd0ff}
-#score{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;font:800 15px system-ui;color:#ffd23c;text-shadow:0 1px 3px #000;white-space:nowrap}
+#score{position:absolute;left:50%;transform:translateX(-50%);top:calc(150*var(--u));font:800 15px system-ui;color:#ffd23c;text-shadow:0 1px 3px #000;white-space:nowrap}
 #shop{width:min(420px,88vw);max-height:90dvh;background:#0d1214f2;color:#eee;border:1px solid #fff3;border-radius:14px}
 #shop::backdrop{background:#000a}
 #shop h2{margin:0}
@@ -83,6 +83,12 @@ dialog a{color:#9fd0ff}
 #shop button{width:100%;padding:5px;font-size:13px}
 #shop p{margin:4px 0}
 #shop button:disabled{opacity:.4}
+body[data-state=hudedit] #hud,body[data-state=hudedit] #touch{display:block}
+body[data-state=hudedit] :is(#left,#nav,#right,#exit,#more,#stick,#touch .rb){outline:2px dashed #ffd23c;outline-offset:2px;pointer-events:auto;touch-action:none}
+body[data-state=hudedit] :is(#prompt,#toast,#banner,#mission){visibility:hidden}
+#editbar{display:none;position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:12;gap:8px;align-items:center;white-space:nowrap;background:#000c;border:1px solid #fff3;border-radius:10px;padding:6px 10px;font-size:12px}
+#editbar button{font-size:12px;padding:6px 12px}
+body[data-state=hudedit] #editbar{display:flex}
 </style>
 </head>
 <body data-state="loading">
@@ -123,8 +129,9 @@ dialog a{color:#9fd0ff}
   <div class="keys">Bilgisayar: WASD yürü · Shift koş · Boşluk zıpla · Sol tık ateş · R şarjör · F fener · Sağ tık nişan · Q ye · E kullan · Esc duraklat<br>Mobil: telefonu yan tut. Sol çubukla yürü, sağ taraftan bak. NİŞAN ile nişan al.</div>
   <div class="row"><a class="btn" href="../">Ana menü</a><button id="credits-btn">Credits</button></div>
 </div>
-<div class="screen" id="paused"><h1>DURAKLADI</h1><button class="primary" id="resume">Devam et</button><div class="row opt">Saat: <span class="row" id="opt-time-2"></span></div><div class="row opt">Hava: <span class="row" id="opt-weather-2"></span></div><a class="btn" href="../">Ana menü</a></div>
+<div class="screen" id="paused"><h1>DURAKLADI</h1><button class="primary" id="resume">Devam et</button><button id="hud-edit">HUD yerlerini düzenle</button><div class="row opt">Saat: <span class="row" id="opt-time-2"></span></div><div class="row opt">Hava: <span class="row" id="opt-weather-2"></span></div><a class="btn" href="../">Ana menü</a></div>
 <div class="screen" id="dead"><h1><i>ÖLDÜN</i></h1><div id="dead-info"></div><button class="primary" id="again">Tekrar dene</button><a class="btn" href="../">Ana menü</a></div>
+<div id="editbar">Parçaları sürükle<button id="hud-reset">Sıfırla</button><button id="hud-done">Bitti</button></div>
 <dialog id="shop"><form method="dialog"><h2>MARKET</h2><p>Puanın: <b id="points-2">0</b></p><div id="shop-list"></div><button>Oyuna dön</button></form></dialog>
 <dialog id="credits"><form method="dialog">
   <h2>LasZ</h2>

@@ -5,6 +5,7 @@ import { createZombies } from './zombies.js';
 import { createWeapon } from './weapon.js';
 import { startAudio, pauseAudio, setRain, sfx } from './audio.js';
 import { TIMES, WEATHERS } from './sky.js';
+import { initHudEdit } from './hudedit.js';
 
 const $ = id => document.getElementById(id);
 installFog();
@@ -486,6 +487,7 @@ for (const [id, kind, list] of [['opt-time', 'time', TIMES], ['opt-weather', 'we
 $('start').onclick = play; $('resume').onclick = play; $('again').onclick = play;
 $('pause').onclick = $('more').onclick = () => setState('paused');
 $('shop').addEventListener('close', () => { if (state === 'shop') { setState('playing'); lock(); } });
+initHudEdit(setState);
 $('credits-btn').onclick = () => $('credits').showModal();
 
 // ---------- loop ----------
@@ -521,7 +523,7 @@ function draw() {
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000; last = now;
-  if (state === 'paused' || state === 'shop' || document.hidden) return;
+  if (state === 'paused' || state === 'shop' || state === 'hudedit' || document.hidden) return;
   tick(Math.min(raw, 0.05)); draw();
   // dynamic resolution keeps weak phones smooth
   if (raw > 1 / 36) { slow += raw; fast = 0; } else if (raw < 1 / 55) { fast += raw; slow = 0; }
