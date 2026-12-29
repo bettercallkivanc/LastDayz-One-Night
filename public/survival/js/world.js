@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { Q, SUN_DIR, uTime, rnd, noise, height, creekX, BASE_R, WORLD_R, OUTPOST, gltfLoader, texLoader, canvasTexture } from './core.js';
+import { Q, SUN_DIR, uTime, rnd, noise, height, creekX, BASE_R, WORLD_R, OUTPOST, BRIDGE, PATHS, CABINS, SWAMP, deckY, gltfLoader, texLoader, canvasTexture } from './core.js';
 import { createSky } from './sky.js';
 import { createWater } from './water.js';
 
 // ---------- colliders: circles (trees, rocks) in a grid, rotated boxes (walls, cars) in a list ----------
+const MOBILE_Q = !Q.torchShadow;
 const CELL = 8, grid = new Map();
 export const boxes = [];
 function addCircle(x, z, r, h = 20) {
@@ -125,10 +126,15 @@ const barkTex = () => canvasTexture(128, 256, (c, w, h) => {
 });
 
 function clear(x, z) {
-  return Math.abs(x - creekX(z)) > 5.2 && Math.hypot(x, z) > BASE_R + 3 && Math.hypot(x - OUTPOST.x, z - OUTPOST.z) > OUTPOST.r + 2;
+  return !CABINS.some(c => Math.hypot(x - c.x, z - c.z) < 9) && Math.hypot(x - SWAMP.x, z - SWAMP.z) > SWAMP.r * 0.7 && Math.abs(x - creekX(z)) > 5.2 && Math.hypot(x, z) > BASE_R + 3 && Math.hypot(x - OUTPOST.x, z - OUTPOST.z) > OUTPOST.r + 2;
 }
 export const roadX = z => 9 * Math.sin(z * 0.04);
+const nearSegment = (x, z, [ax, az], [bx, bz]) => {
+  const t = THREE.MathUtils.clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1);
+  return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t);
+};
 const onRoad = (x, z) => {
+  if (PATHS.some(line => line.some((p, i) => i && nearSegment(x, z, line[i - 1], p) < 2.1))) return true;
   if (z > BASE_R - 4 && Math.abs(x - roadX(z) + roadX(BASE_R)) < 4.5) return true;
   const t = THREE.MathUtils.clamp((x * OUTPOST.x + z * OUTPOST.z) / (OUTPOST.x ** 2 + OUTPOST.z ** 2), 0, 1);
   return Math.hypot(x - OUTPOST.x * t, z - OUTPOST.z * t) < 3.5;
@@ -353,20 +359,101 @@ export async function buildWorld(scene, renderer, step) {
   step('Askerî üs'); const base = await buildBase(scene);
   step('Orman'); const treeLod = buildTrees(scene);
   step('Bitki örtüsü'); const plants = await buildPlants(scene);
+  step('Mekânlar'); const places = buildPlaces(scene);
   const water = createWater(scene, renderer);
   function update(pos, dt, camera) {
     sky.update(dt, camera); wet.value = sky.wet;
     const x = Math.round(pos.x / 2) * 2, z = Math.round(pos.z / 2) * 2;
     sun.target.position.set(x, 0, z); sun.position.copy(SUN_DIR).multiplyScalar(80).add(sun.target.position);
-    treeLod(pos); plants(pos);
+    treeLod(pos); plants(pos); places(pos);
   }
   return { ...base, update, sky, water };
+}
+
+// ---------- places to visit: bridge, abandoned cabins, swamp, and the forest floor ----------
+function buildPlaces(scene) {
+  const planks = canvasTexture(128, 128, c => {
+    for (let i = 0; i < 8; i++) { c.fillStyle = `hsl(28,${rnd(18, 30)}%,${rnd(18, 30)}%)`; c.fillRect(0, i * 16, 128, 15); c.fillStyle = '#1b120b'; c.fillRect(0, i * 16 + 15, 128, 1); }
+    for (let i = 0; i < 500; i++) { c.fillStyle = `rgba(20,12,6,${rnd(0.1, 0.5)})`; c.fillRect(rnd(0, 128), rnd(0, 128), rnd(4, 18), 1); }
+  });
+  const wood = new THREE.MeshStandardMaterial({ map: planks, roughness: 0.95 });
+  const dark = new THREE.MeshStandardMaterial({ map: barkTex(), roughness: 1 });
+  const unit = new THREE.BoxGeometry(1, 1, 1);
+  function box(x, y, z, w, h, d, mat, ry = 0, rz = 0) {
+    const m = new THREE.Mesh(unit, mat); m.position.set(x, y, z); m.scale.set(w, h, d); m.rotation.set(0, ry, rz, 'YXZ');
+    m.castShadow = m.receiveShadow = true; scene.add(m); return m;
+  }
+  // bridge
+  for (let x = -BRIDGE.half; x < BRIDGE.half; x += 0.42) box(BRIDGE.x + x, deckY(BRIDGE.x + x) - 0.06, BRIDGE.z, 0.38, 0.12, BRIDGE.wide * 2, wood, rnd(-0.02, 0.02));
+  for (const side of [-1, 1]) for (let x = -6; x <= 6; x += 2) {
+    const y = deckY(BRIDGE.x + x);
+    box(BRIDGE.x + x, y + 0.45, BRIDGE.z + side * BRIDGE.wide, 0.14, 1.1, 0.14, dark);
+    if (x < 6) box(BRIDGE.x + x + 1, (y + deckY(BRIDGE.x + x + 2)) / 2 + 0.92, BRIDGE.z + side * BRIDGE.wide, 2.05, 0.1, 0.12, dark, 0, Math.atan2(deckY(BRIDGE.x + x + 2) - y, 2));
+  }
+  for (const side of [-1, 1]) addBox(BRIDGE.x, BRIDGE.z + side * (BRIDGE.wide + 0.1), 6, 0.08, 0, 1.2);
+  // cabins: a door to the camp side, a window gap, a pitched roof and a lantern
+  const lantern = canvasTexture(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#ffe7b0'); g.addColorStop(0.3, '#ff9c3a99'); g.addColorStop(1, '#0000'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+  for (const cab of CABINS) {
+    const c = Math.cos(cab.rot), s = Math.sin(cab.rot), y = height(cab.x, cab.z);
+    const at = (u, v) => [cab.x + u * c + v * s, cab.z - u * s + v * c];
+    const wall = (u, v, w, d, h = 2.7, base = 0) => { const [x, z] = at(u, v); box(x, y + base + h / 2, z, w, h, d, wood, cab.rot); if (!base) addBox(x, z, w / 2, d / 2, cab.rot, h); };
+    wall(0, -3, 7, 0.22); wall(-3.5, 0, 0.22, 6); wall(3.5, -1.9, 0.22, 2.2); wall(3.5, 1.9, 0.22, 2.2); wall(-2.3, 3, 2.4, 0.22); wall(2.3, 3, 2.4, 0.22); wall(0, 3, 2.2, 0.22, 0.6, 2.1);
+    for (const side of [-1, 1]) { const [x, z] = at(side * 1.9, 0); box(x, y + 3.35, z, 4.5, 0.14, 7, dark, cab.rot, -side * 0.38); }
+    box(cab.x, y + 0.03, cab.z, 7, 0.06, 6, wood, cab.rot);
+    const [lx, lz] = at(1.4, 3.3);
+    const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: lantern, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xffc070 }));
+    l.position.set(lx, y + 2.15, lz); l.scale.setScalar(1.5); scene.add(l);
+  }
+  // swamp: black water, dead trunks
+  const bog = new THREE.MeshStandardMaterial({ color: 0x141a10, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.88 });
+  for (let i = 0; i < 26; i++) {
+    const a = rnd(0, 6.3), r = Math.sqrt(rnd()) * SWAMP.r, x = SWAMP.x + Math.cos(a) * r, z = SWAMP.z + Math.sin(a) * r;
+    const m = new THREE.Mesh(new THREE.CircleGeometry(rnd(1.2, 3.6), 18).rotateX(-Math.PI / 2), bog); m.position.set(x, height(x, z) + 0.06 + i * 0.001, z); m.receiveShadow = true; scene.add(m);
+  }
+  const snag = new THREE.CylinderGeometry(0.05, 0.2, 1, 6).translate(0, 0.5, 0);
+  for (let i = 0; i < 34; i++) {
+    const a = rnd(0, 6.3), r = rnd(3, SWAMP.r), x = SWAMP.x + Math.cos(a) * r, z = SWAMP.z + Math.sin(a) * r, h = rnd(3, 9);
+    const m = new THREE.Mesh(snag, dark); m.position.set(x, height(x, z) - 0.2, z); m.scale.set(1.2, h, 1.2); m.rotation.set(rnd(-0.18, 0.18), 0, rnd(-0.18, 0.18)); m.castShadow = true; scene.add(m);
+    for (let k = 0; k < 2; k++) { const b = new THREE.Mesh(snag, dark); b.position.copy(m.position); b.position.y += h * rnd(0.45, 0.8); b.scale.set(0.35, rnd(0.7, 1.8), 0.35); b.rotation.set(rnd(-1, 1), 0, rnd(0.6, 1.3) * (k ? 1 : -1)); scene.add(b); }
+    addCircle(x, z, 0.3);
+  }
+  // forest floor: fallen logs, stumps, mushrooms, ferns
+  const items = (n, make) => { const out = []; for (let t = 0; out.length < n && t < n * 10; t++) { const r = Math.sqrt(rnd()) * WORLD_R, a = rnd(0, 6.3), x = Math.cos(a) * r, z = Math.sin(a) * r; if (clear(x, z) && !onRoad(x, z)) out.push({ x, z, y: height(x, z), rot: rnd(0, 6.3), ...make(x, z) }); } return out; };
+  const log = new THREE.CylinderGeometry(0.3, 0.36, 1, 9).rotateZ(Math.PI / 2).translate(0, 0.24, 0);
+  const logs = items(MOBILE_Q ? 70 : 140, () => ({ sx: rnd(2.5, 6), sy: rnd(0.7, 1.2), tone: rnd(0.6, 1) }));
+  const logMesh = new THREE.InstancedMesh(log, dark, logs.length), mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  logs.forEach((l, i) => {
+    logMesh.setMatrixAt(i, mm.compose(new THREE.Vector3(l.x, l.y, l.z), qq.setFromAxisAngle(up, l.rot), new THREE.Vector3(l.sx, l.sy, l.sy)));
+    for (let k = -0.4; k <= 0.41; k += 0.2) addCircle(l.x + Math.cos(l.rot) * l.sx * k, l.z - Math.sin(l.rot) * l.sx * k, 0.3, 0.55);
+  });
+  logMesh.castShadow = logMesh.receiveShadow = true; logMesh.computeBoundingSphere(); scene.add(logMesh);
+  const tiles = [];
+  const stump = new THREE.CylinderGeometry(0.3, 0.46, 0.6, 9).translate(0, 0.25, 0);
+  const stumps = items(160, () => { const s = rnd(0.6, 1.3); return { sx: s, sy: s }; });
+  tiles.push(...tiled(scene, stump, dark, stumps, 40));
+  for (const t of stumps) addCircle(t.x, t.z, 0.35 * t.sx, 0.6);
+  const cap = new THREE.SphereGeometry(0.11, 8, 5, 0, 6.3, 0, Math.PI / 2).translate(0, 0.12, 0);
+  const shroom = [];
+  for (const c of items(60, () => ({}))) for (let i = 0; i < 6; i++) { const x = c.x + rnd(-0.8, 0.8), z = c.z + rnd(-0.8, 0.8), s = rnd(0.5, 1.4); shroom.push({ x, z, y: height(x, z) - 0.02, rot: 0, sx: s, sy: s }); }
+  tiles.push(...tiled(scene, cap, new THREE.MeshStandardMaterial({ color: 0xc86a3a, emissive: 0x3a1204, roughness: 0.6 }), shroom, 30, { receive: false }));
+  const leaf = canvasTexture(64, 128, c => {
+    c.strokeStyle = '#4d6b2c'; c.lineWidth = 3; c.beginPath(); c.moveTo(32, 128); c.lineTo(32, 6); c.stroke();
+    for (let y = 14; y < 118; y += 9) for (const d of [-1, 1]) { c.fillStyle = `hsl(${rnd(85, 110)},${rnd(35, 50)}%,${rnd(20, 34)}%)`; c.beginPath(); const w = 6 + 24 * Math.sin((y / 128) * Math.PI); c.moveTo(32, y + 6); c.quadraticCurveTo(32 + d * w * 0.6, y - 8, 32 + d * w, y); c.quadraticCurveTo(32 + d * w * 0.5, y + 8, 32, y + 8); c.fill(); }
+  });
+  const frond = new THREE.PlaneGeometry(0.5, 1, 1, 4).translate(0, 0.5, 0);
+  { const q = frond.attributes.position; for (let i = 0; i < q.count; i++) { const t = q.getY(i); q.setZ(i, t * 0.85); q.setY(i, t * 0.85 - t * t * 0.45); } frond.computeVertexNormals(); }
+  const fronds = [];
+  for (const c of items(MOBILE_Q ? 260 : 520, () => ({ s: rnd(0.6, 1.3) }))) for (let i = 0; i < 5; i++) fronds.push({ ...c, rot: c.rot + i * 1.26, sx: c.s, sy: c.s, tone: rnd(0.7, 1) });
+  const fern = sway(new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1 }), 0.05, 'uv.y');
+  tiles.push(...tiled(scene, frond, fern, fronds, 30));
+  return ({ x, z }) => { for (const t of tiles) t.near.visible = Math.hypot(t.c.x - x, t.c.z - z) - t.r < Q.far; };
 }
 
 // ---------- HDR target, sun shafts, final grade ----------
 export function createPost(renderer, world) {
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q.msaa, depthTexture: new THREE.DepthTexture() });
   const rays = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  const bloomA = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), bloomB = bloomA.clone();
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(); qs.add(quad);
   const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const rayMat = new THREE.ShaderMaterial({
@@ -380,12 +467,26 @@ export function createPost(renderer, world) {
           w *= ${Math.pow(0.35, 1 / Q.rays).toFixed(5)}; }
         gl_FragColor = vec4(sum * amount * 1.5 / float(${Q.rays}), 1.0); }`,
   });
-  const final = new THREE.ShaderMaterial({
-    uniforms: { tColor: { value: rt.texture }, tRays: { value: rays.texture }, uTime, hurt: { value: 0 } },
+  const blur = new THREE.ShaderMaterial({
+    uniforms: { tColor: { value: null }, dir: { value: new THREE.Vector2() }, cut: { value: 0 } },
     vertexShader: vs, depthTest: false, depthWrite: false,
-    fragmentShader: `uniform sampler2D tColor, tRays; uniform float uTime, hurt; varying vec2 vUv;
-      void main(){ vec3 c = texture2D(tColor, vUv).rgb + texture2D(tRays, vUv).rgb * vec3(1.0, 0.82, 0.58);
+    fragmentShader: `uniform sampler2D tColor; uniform vec2 dir; uniform float cut; varying vec2 vUv;
+      vec3 pick(vec2 uv){ vec3 c = min(texture2D(tColor, uv).rgb, vec3(6.0)); float l = max(c.r, max(c.g, c.b)); return c * mix(1.0, smoothstep(0.85, 2.0, l), cut); }
+      void main(){ vec3 s = pick(vUv) * 0.227;
+        s += (pick(vUv + dir * 1.385) + pick(vUv - dir * 1.385)) * 0.316;
+        s += (pick(vUv + dir * 3.231) + pick(vUv - dir * 3.231)) * 0.070;
+        gl_FragColor = vec4(s, 1.0); }`,
+  });
+  const final = new THREE.ShaderMaterial({
+    uniforms: { tColor: { value: rt.texture }, tRays: { value: rays.texture }, tBloom: { value: bloomA.texture }, texel: { value: new THREE.Vector2() }, uTime, hurt: { value: 0 } },
+    vertexShader: vs, depthTest: false, depthWrite: false,
+    fragmentShader: `uniform sampler2D tColor, tRays, tBloom; uniform vec2 texel; uniform float uTime, hurt; varying vec2 vUv;
+      void main(){ vec3 c = texture2D(tColor, vUv).rgb;
+        vec3 around = (texture2D(tColor, vUv + vec2(texel.x, 0.0)).rgb + texture2D(tColor, vUv - vec2(texel.x, 0.0)).rgb + texture2D(tColor, vUv + vec2(0.0, texel.y)).rgb + texture2D(tColor, vUv - vec2(0.0, texel.y)).rgb) * 0.25;
+        c = max(c + clamp(c - around, -0.15, 0.15) * 0.6, 0.0);
+        c += texture2D(tRays, vUv).rgb * vec3(1.0, 0.82, 0.58) + texture2D(tBloom, vUv).rgb * 0.5;
         float l = dot(c, vec3(0.299,0.587,0.114)); c = mix(vec3(l), c, 0.88 - hurt * 0.6);
+        c = max(mix(vec3(0.18), c, 1.08), 0.0);
         c *= mix(vec3(0.9,1.02,1.06), vec3(1.08,1.0,0.9), smoothstep(0.05, 0.9, l));
         vec2 v = vUv - 0.5; c *= 1.0 - dot(v,v) * 0.85;
         c = mix(c, vec3(0.25,0.0,0.0), hurt * smoothstep(0.05, 0.45, dot(v,v)));
@@ -398,7 +499,7 @@ export function createPost(renderer, world) {
   const v = new THREE.Vector3(), f = new THREE.Vector3();
   return {
     hurt: final.uniforms.hurt,
-    resize(w, h) { world()?.water.resize(w, h); rt.setSize(w, h); rays.setSize(w >> 2, h >> 2); rayMat.uniforms.aspect.value = w / h; },
+    resize(w, h) { world()?.water.resize(w, h); rt.setSize(w, h); rays.setSize(w >> 2, h >> 2); bloomA.setSize(w >> 2, h >> 2); bloomB.setSize(w >> 2, h >> 2); final.uniforms.texel.value.set(1 / w, 1 / h); rayMat.uniforms.aspect.value = w / h; },
     render(scene, camera) {
       world().water.render(rt, camera, world().sky);
       camera.getWorldDirection(f);
@@ -407,6 +508,9 @@ export function createPost(renderer, world) {
       rayMat.uniforms.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5);
       rayMat.uniforms.amount.value = THREE.MathUtils.smoothstep(facing, 0.1, 0.65) * world().sky.rays;
       quad.material = rayMat; renderer.setRenderTarget(rays); renderer.render(qs, cam);
+      quad.material = blur;
+      blur.uniforms.tColor.value = rt.texture; blur.uniforms.cut.value = 1; blur.uniforms.dir.value.set(1.5 / bloomB.width, 0); renderer.setRenderTarget(bloomB); renderer.render(qs, cam);
+      blur.uniforms.tColor.value = bloomB.texture; blur.uniforms.cut.value = 0; blur.uniforms.dir.value.set(0, 1.5 / bloomB.height); renderer.setRenderTarget(bloomA); renderer.render(qs, cam);
       quad.material = final; renderer.setRenderTarget(null); renderer.clear(); renderer.render(qs, cam);
     },
   };

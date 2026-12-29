@@ -40,7 +40,7 @@ export async function createWeapon(env) {
     if (w.reloading || w.busy > 0 || w.mag >= MAG || w.reserve <= 0) return;
     const name = w.mag === 0 ? 'Reload_full' : 'Reload';
     w.reloading = true; w.busy = A[name].getClip().duration;
-    play(name, { once: true, restart: true }); sfx.reload();
+    play(name, { once: true, restart: true, rate: w.haste || 1 }); sfx.reload(); w.busy /= w.haste || 1;
   };
   w.fire = () => {
     if (w.cool > 0 || w.busy > 0) return false;

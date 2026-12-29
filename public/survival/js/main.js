@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MOBILE, Q, uTime, rnd, height, creekX, CREEK_Y, installFog, canvasTexture, OUTPOST, WORLD_R } from './core.js';
+import { MOBILE, Q, uTime, rnd, height, creekX, CREEK_Y, installFog, canvasTexture, OUTPOST, WORLD_R, floor, SWAMP, CABINS } from './core.js';
 import { buildWorld, createPost, collide, rayWorld } from './world.js';
 import { createZombies } from './zombies.js';
 import { createWeapon } from './weapon.js';
@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id);
 installFog();
 
 const renderer = new THREE.WebGLRenderer({ antialias: !MOBILE, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.45;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.autoClear = false;
 $('view').append(renderer.domElement);
@@ -89,7 +89,7 @@ function atmosphere(dt) {
 }
 
 // ---------- player ----------
-const player = { pos: new THREE.Vector3(0, 0, 6), vy: 0, yaw: 0, pitch: 0, health: 100, hunger: 100, stamina: 100, food: 2, torch: true, hurt: 0, grounded: true, kills: 0 };
+const player = { pos: new THREE.Vector3(0, 0, 6), vy: 0, yaw: 0, pitch: 0, health: 100, hunger: 100, stamina: 100, food: 2, torch: true, hurt: 0, grounded: true, kills: 0, max: 100, points: 0, perks: {}, boost: 0 };
 const keys = {}, joy = { x: 0, y: 0 };
 let firing = false, aiming = false, ads = 0, sprintToggle = false, lookDX = 0, lookDY = 0, stepT = 0, bob = 0;
 function look(dx, dy, k) {
@@ -98,8 +98,8 @@ function look(dx, dy, k) {
 }
 function eat() {
   if (player.food <= 0) return toast('Yiyeceğin yok. İkmal sandığı bul.');
-  if (player.hunger > 92 && player.health > 95) return toast('Tokluk zaten yüksek');
-  player.food--; player.hunger = Math.min(100, player.hunger + 40); player.health = Math.min(100, player.health + 25); sfx.pickup(); toast('Konserve yedin');
+  if (player.hunger > 92 && player.health > player.max - 5) return toast('Tokluk zaten yüksek');
+  player.food--; player.hunger = Math.min(100, player.hunger + 40); player.health = Math.min(player.max, player.health + 25); sfx.pickup(); toast('Konserve yedin');
 }
 function toggleTorch() { player.torch = !player.torch; torch.intensity = player.torch ? 90 : 0; sfx.empty(); }
 
@@ -111,7 +111,7 @@ const crateTex = canvasTexture(128, 128, c => {
   c.fillStyle = '#d8d0a0'; c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.fillText('İKMAL', 64, 62); c.font = 'bold 16px sans-serif'; c.fillText('5.45×39', 64, 88);
 });
 const crateMat = new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.8 });
-const crates = [[8, -6], [OUTPOST.x + 2, OUTPOST.z + 2], [-36, -30], [30, 55], [-68, 48], [12, -85], [-90, -10], [85, 30]].map(([x, z]) => {
+const crates = [[8, -6], [OUTPOST.x + 2, OUTPOST.z + 2], [-36, -30], [30, 55], [-68, 48], [12, -85], [-90, -10], [85, 30], ...CABINS.map(c => [c.x, c.z])].map(([x, z]) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.6), crateMat);
   m.position.set(x, height(x, z) + 0.28, z); m.rotation.y = rnd(0, 3); m.castShadow = m.receiveShadow = true; scene.add(m);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0x9dff8a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -136,11 +136,64 @@ function updateLoot(dt) {
     if (near) {
       if (l.kind === 'ammo') { weapon.reserve = Math.min(300, weapon.reserve + 30); toast('+30 mermi'); }
       else if (l.kind === 'food') { player.food++; toast('+1 konserve'); }
-      else { player.health = Math.min(100, player.health + 30); toast('+30 sağlık'); }
+      else { player.health = Math.min(player.max, player.health + 30); toast('+30 sağlık'); }
       sfx.pickup();
     }
     if (near || l.t <= 0) { scene.remove(l.m); loot.splice(i, 1); }
   }
+}
+
+// ---------- power-ups ----------
+const POWERS = { nuke: ['BOMBA', '#ff5a3c'], freeze: ['DONDUR', '#6fd6ff'], ammo: ['FULL MERMİ', '#ffd23c'], power: ['GÜÇ', '#c77bff'] };
+const powers = [];
+function dropPower(p) {
+  const kind = Object.keys(POWERS)[Math.floor(rnd(0, 3.999))], [text, color] = POWERS[kind];
+  const group = new THREE.Group(); group.position.set(p.x, floor(p.x, p.z) + 0.9, p.z);
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2) }));
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, fog: false, map: canvasTexture(256, 64, c => { c.font = '900 40px system-ui'; c.textAlign = 'center'; c.lineWidth = 8; c.strokeStyle = '#000b'; c.strokeText(text, 128, 46); c.fillStyle = color; c.fillText(text, 128, 46); }) }));
+  label.position.y = 0.55; label.scale.set(1.6, 0.4, 1); group.add(gem, label); scene.add(group);
+  powers.push({ group, gem, kind, t: 30 });
+}
+function takePower(kind) {
+  if (kind === 'nuke') { const n = zombies.nuke(); player.kills += n; player.points += n * 60; player.hurt = 0.6; banner('BOMBA'); }
+  else if (kind === 'freeze') { zombies.freeze(9); banner('ZOMBİLER DONDU'); }
+  else if (kind === 'ammo') { weapon.reserve = 300; weapon.mag = weapon.size; banner('FULL MERMİ'); }
+  else { player.boost = 15; banner('GÜÇ: 4× HASAR'); }
+  sfx.pickup();
+}
+function updatePowers(dt) {
+  player.boost = Math.max(0, player.boost - dt);
+  if (player.boost > 0) weapon.mag = weapon.size;
+  for (let i = powers.length - 1; i >= 0; i--) {
+    const q = powers[i]; q.t -= dt; q.gem.rotation.y += dt * 2.5; q.group.visible = q.t > 6 || q.t % 0.4 > 0.15;
+    const got = Math.hypot(q.group.position.x - player.pos.x, q.group.position.z - player.pos.z) < 1.5;
+    if (got) takePower(q.kind);
+    if (got || q.t <= 0) { scene.remove(q.group); powers.splice(i, 1); }
+  }
+}
+
+// ---------- shop: points from hits and kills buy supplies and perks ----------
+const SHOP = [
+  ['ammo', 'Mermi (+90)', 500, () => { weapon.reserve = Math.min(300, weapon.reserve + 90); }],
+  ['heal', 'Canı doldur', 400, () => { player.health = player.max; }],
+  ['food', '2 konserve', 300, () => { player.food += 2; }],
+  ['tank', 'Demir Beden: en fazla can 200', 2500, () => { player.max = 200; player.health = 200; }, true],
+  ['hands', 'Hızlı El: şarjör %40 hızlı', 2000, () => {}, true],
+  ['ap', 'Delici Mermi: 1,5× hasar', 3000, () => {}, true],
+  ['legs', 'Koşucu: hızlı ve yorulmaz', 1800, () => {}, true],
+];
+function drawShop() {
+  $('points-2').textContent = player.points;
+  $('shop-list').replaceChildren(...SHOP.map(([id, name, cost, buy, perk]) => {
+    const b = document.createElement('button'), owned = perk && player.perks[id];
+    b.type = 'button'; b.textContent = owned ? `${name} ✓` : `${name} · ${cost} puan`; b.disabled = owned || player.points < cost;
+    b.onclick = () => { player.points -= cost; if (perk) player.perks[id] = true; buy(); sfx.pickup(); drawShop(); };
+    return b;
+  }));
+}
+function openShop() {
+  if (state !== 'playing') return;
+  setState('shop'); drawShop(); $('shop').showModal();
 }
 
 // ---------- missions and waves ----------
@@ -156,16 +209,21 @@ const MISSIONS = [
 ];
 function nextMission(n) { game.mission = n; toast('Görev: ' + MISSIONS[n].text()); }
 function startWave() {
-  game.wave++; game.queue = 4 + game.wave * 3; game.spawnT = 0;
-  banner(`DALGA ${game.wave}`);
+  game.wave++; game.spawnT = 0; game.marked = false;
+  game.kind = game.wave % 10 === 0 ? 'boss' : game.wave % 5 === 0 ? 'crawl' : 'normal';
+  game.queue = game.kind === 'boss' ? 7 + game.wave / 2 : game.kind === 'crawl' ? 8 + game.wave * 2 : 4 + game.wave * 3;
+  game.boss = game.kind === 'boss';
+  banner(game.kind === 'boss' ? `DALGA ${game.wave} · BOSS` : game.kind === 'crawl' ? `DALGA ${game.wave} · SÜRÜNENLER` : `DALGA ${game.wave}`);
 }
 function spawnOne(aware = true, minD = 32, maxD = 70) {
   for (let i = 0; i < 20; i++) {
     const a = rnd(0, 6.283), d = rnd(minD, maxD), x = player.pos.x + Math.cos(a) * d, z = player.pos.z + Math.sin(a) * d;
     if (Math.hypot(x, z) > WORLD_R - 5) continue;
+    const tough = 1 + Math.max(0, game.wave - 1) * 0.08;
+    if (game.boss) { game.boss = false; zombies.spawn('boss', SWAMP.x - 4, SWAMP.z, true, 1 + (game.wave / 10 - 1) * 0.6); toast('Boss bataklıktan geliyor'); return true; }
     const r = rnd();
-    const type = game.wave > 2 && r < 0.1 ? 'brute' : r < Math.min(0.4, 0.08 + game.wave * 0.07) ? 'runner' : 'walker';
-    zombies.spawn(type, x, z, aware);
+    const type = game.kind === 'crawl' && r < 0.85 ? 'crawler' : game.wave > 2 && r < 0.1 ? 'brute' : r < Math.min(0.4, 0.08 + game.wave * 0.07) ? 'runner' : 'walker';
+    zombies.spawn(type, x, z, aware, tough);
     return true;
   }
   return false;
@@ -180,6 +238,7 @@ function director(dt) {
     }
     if ((game.breakT -= dt) <= 0) { game.breakT = 0; startWave(); }
   }
+  if (!game.marked && game.wave > 0 && game.queue === 0 && zombies.alive > 0 && zombies.alive <= 5) { game.marked = true; toast('Son zombiler radarda işaretlendi'); }
   if ((game.ambient -= dt) <= 0) { game.ambient = rnd(7, 16); sfx.groan(rnd(35, 70), rnd(-1, 1)); }
   if ((game.bird -= dt) <= 0) { game.bird = rnd(9, 25); sfx.bird(); }
 }
@@ -218,9 +277,11 @@ function fire() {
   end.copy(origin).addScaledVector(dir, hit ? hit.dist : wall);
   if (hit) {
     puff(hit.point, 0x5a0d0a, hit.head ? 7 : 4, 0.16, 1.2, 7);
-    const killed = zombies.damage(hit, dir); sfx.hit();
+    const killed = zombies.damage(hit, dir, (player.perks.ap ? 1.5 : 1) * (player.boost > 0 ? 4 : 1)); sfx.hit(); player.points += 10;
     $('hit').className = killed ? 'on kill' : 'on'; clearTimeout(fire.t); fire.t = setTimeout(() => { $('hit').className = ''; }, 120);
-    if (killed) { player.kills++; dropLoot(hit.z.root.position); if (hit.head) toast('Kafadan vuruş'); }
+    if (killed) {
+      player.kills++; player.points += hit.head ? 100 : 60; dropLoot(hit.z.root.position);
+      if (hit.z.type.hp > 1000) { player.points += 1000; dropPower(hit.z.root.position); } else if (rnd() < 0.07) dropPower(hit.z.root.position); if (hit.head) toast('Kafadan vuruş'); }
   } else if (wall < 110) puff(end, 0x8a7a60, 3, 0.2, 0.8, 2);
   const t = tracers[ti++ % tracers.length], from = new THREE.Vector3(0.17, -0.16, -1.2).applyMatrix4(camera.matrixWorld);
   t.m.position.lerpVectors(from, end, 0.5); t.m.scale.z = from.distanceTo(end); t.m.lookAt(end); t.m.visible = true; t.t = 0.045;
@@ -234,19 +295,19 @@ function movePlayer(dt) {
   const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
   const moving = l > 0.15;
   const running = moving && y > 0.4 && (keys.ShiftLeft || keys.ShiftRight || sprintToggle) && player.stamina > 1 && !firing && !aiming;
-  player.stamina = THREE.MathUtils.clamp(player.stamina + (running ? -18 : 12) * dt, 0, 100);
-  const wading = height(player.pos.x, player.pos.z) < CREEK_Y - 0.1 && Math.abs(player.pos.x - creekX(player.pos.z)) < 5;
-  const sp = (aiming ? 0.6 : 1) * (wading ? 0.65 : 1) * (running ? 6.4 : 3.6) * (player.hunger <= 0 ? 0.7 : 1) * dt, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
+  player.stamina = THREE.MathUtils.clamp(player.stamina + (running ? (player.perks.legs ? -4 : -18) : 12) * dt, 0, 100);
+  const wading = floor(player.pos.x, player.pos.z) < CREEK_Y - 0.1 && Math.abs(player.pos.x - creekX(player.pos.z)) < 5;
+  const sp = (aiming ? 0.6 : 1) * (wading ? 0.65 : 1) * (running ? 6.4 : 3.6) * (player.perks.legs ? 1.18 : 1) * (player.hunger <= 0 ? 0.7 : 1) * dt, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
   player.pos.x += (x * c - y * s) * sp; player.pos.z += (-x * s - y * c) * sp;
   collide(player.pos, 0.45);
-  const ground = height(player.pos.x, player.pos.z);
+  const ground = floor(player.pos.x, player.pos.z);
   if (keys.Space && player.grounded) { player.vy = 4.6; player.grounded = false; }
   if (!player.grounded) { player.vy -= 13 * dt; player.pos.y += player.vy * dt; if (player.pos.y <= ground) { player.pos.y = ground; player.grounded = true; sfx.step(true); } }
   else player.pos.y = ground;
   if (moving && player.grounded) { bob += dt * (running ? 13 : 8.5); if ((stepT += dt) > (running ? 0.3 : 0.46)) { stepT = 0; if (wading) { sfx.splash(); puff(end.set(player.pos.x, CREEK_Y, player.pos.z), 0xbfd0d6, 3, 0.18, 0.9, 8); } else sfx.step(running); } }
   player.hunger = Math.max(0, player.hunger - dt * (running ? 0.32 : 0.18));
   if (player.hunger <= 0) player.health -= dt * 1.2;
-  else if (player.hunger > 60 && player.health < 100 && player.hurt < 0.01) player.health = Math.min(100, player.health + dt * 0.8);
+  else if (player.hunger > 60 && player.health < player.max && player.hurt < 0.01) player.health = Math.min(player.max, player.health + dt * 0.8);
   player.hurt = Math.max(0, player.hurt - dt * 1.3);
   camera.position.set(player.pos.x, player.pos.y + 1.68 + (moving && player.grounded ? Math.sin(bob) * (running ? 0.07 : 0.035) : Math.sin(uTime.value * 1.6) * 0.006), player.pos.z);
   camera.rotation.set(player.pitch + weapon.kick * 0.012, player.yaw, player.hurt * 0.03 * Math.sin(uTime.value * 30));
@@ -262,12 +323,13 @@ let hudT = 0;
 const NAMES = { 0: 'K', 45: 'KD', 90: 'D', 135: 'GD', 180: 'G', 225: 'GB', 270: 'B', 315: 'KB' };
 function hud(dt) {
   if ((hudT -= dt) > 0) return; hudT = 0.06;
-  for (const k of ['health', 'hunger', 'stamina']) $(k).style.setProperty('--v', Math.max(0, player[k]) / 100);
+  for (const k of ['health', 'hunger', 'stamina']) $(k).style.setProperty('--v', Math.max(0, player[k]) / (k === 'health' ? player.max : 100));
   $('hp').textContent = Math.max(0, Math.round(player.health)); $('hg').textContent = Math.round(player.hunger);
   $('stamina').hidden = player.stamina > 99;
   $('mag').textContent = weapon.mag; $('reserve').textContent = weapon.reserve; $('clipbar').style.setProperty('--v', weapon.mag / weapon.size);
   $('ammostate').textContent = weapon.reloading ? 'Şarjör değiştiriliyor' : weapon.mag === 0 && !weapon.reserve ? 'Mermi bitti' : '';
   $('food').textContent = player.food;
+  $('points').textContent = player.points + (player.boost > 0 ? ` · GÜÇ ${Math.ceil(player.boost)}` : '') + (zombies.frozen > 0 ? ` · BUZ ${Math.ceil(zombies.frozen)}` : '');
   $('wave').textContent = `DALGA ${game.wave} · KALAN ${zombies.alive + game.queue} · ☠ ${player.kills}`;
   $('mission').textContent = MISSIONS[game.mission].text();
   const heading = ((-player.yaw * 180 / Math.PI) % 360 + 360) % 360;
@@ -296,7 +358,8 @@ function hud(dt) {
   };
   for (const k of crates) if (k.m.visible) dot(k.m.position.x, k.m.position.z, '#8fe36a', 5);
   for (const l of loot) dot(l.m.position.x, l.m.position.z, '#6ad0ff', 4);
-  for (const z of zombies.list) if (z.hp > 0) dot(z.root.position.x, z.root.position.z, z.state === 'idle' || z.state === 'wander' ? '#d8b23c' : '#ff3a30', 7);
+  for (const z of zombies.list) if (z.hp > 0) dot(z.root.position.x, z.root.position.z, z.state === 'idle' || z.state === 'wander' ? '#d8b23c' : '#ff3a30', game.marked ? 9 : 7, game.marked);
+  for (const q of powers) dot(q.group.position.x, q.group.position.z, '#e79bff', 8, true);
   if (target) dot(target.x, target.z, '#ffd23c', 9, true);
   radar.fillStyle = '#fff'; radar.beginPath(); radar.moveTo(R, R - 15); radar.lineTo(R + 11, R + 12); radar.lineTo(R, R + 6); radar.lineTo(R - 11, R + 12); radar.fill();
   // compass tape
@@ -334,6 +397,8 @@ function play() {
 }
 function restart() {
   zombies.clear(); weapon.reset(); for (const l of loot) scene.remove(l.m); loot.length = 0;
+  for (const q of powers) scene.remove(q.group); powers.length = 0;
+  Object.assign(player, { max: 100, points: 0, perks: {}, boost: 0 });
   Object.assign(player, { vy: 0, yaw: 0, pitch: 0, health: 100, hunger: 100, stamina: 100, food: 2, hurt: 0, kills: 0 }); player.pos.set(0, 0, 6);
   Object.assign(game, { wave: 0, queue: 0, breakT: 0, mission: 0, hold: 0, crates: 0, won: false });
   for (const c of crates) { c.taken = 0; c.m.visible = true; }
@@ -359,6 +424,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') weapon.reload();
   if (e.code === 'KeyF') toggleTorch();
   if (e.code === 'KeyQ') eat();
+  if (e.code === 'KeyB') openShop();
   if (e.code === 'Escape') setState('paused');
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -383,6 +449,7 @@ $('touch').addEventListener('pointerdown', e => {
   if (id === 't-aim') { aiming = !aiming; b.classList.toggle('on', aiming); return; }
   if (id === 't-light') return toggleTorch();
   if (id === 't-eat') return eat();
+  if (id === 't-shop') return openShop();
   if (id === 't-run') { sprintToggle = !sprintToggle; b.classList.toggle('on', sprintToggle); return; }
   if (id === 't-jump') { keys.Space = true; setTimeout(() => { keys.Space = false; }, 120); return; }
   const role = id === 't-fire' ? 'fire' : id === 't-use' ? 'use' : e.clientX < innerWidth * 0.42 ? 'move' : 'look';
@@ -418,6 +485,7 @@ for (const [id, kind, list] of [['opt-time', 'time', TIMES], ['opt-weather', 'we
 }
 $('start').onclick = play; $('resume').onclick = play; $('again').onclick = play;
 $('pause').onclick = $('more').onclick = () => setState('paused');
+$('shop').addEventListener('close', () => { if (state === 'shop') { setState('playing'); lock(); } });
 $('credits-btn').onclick = () => $('credits').showModal();
 
 // ---------- loop ----------
@@ -430,7 +498,8 @@ function tick(dt) {
     ads += ((aiming && !weapon.reloading ? 1 : 0) - ads) * Math.min(1, dt * 12);
     camera.fov = baseFov - ads * 24; camera.updateProjectionMatrix();
     weapon.update(dt, m.moving, m.running, lookDX, lookDY, ads); lookDX = lookDY = 0;
-    director(dt); interact(dt); updateLoot(dt);
+    director(dt); interact(dt); updateLoot(dt); updatePowers(dt);
+    weapon.haste = player.perks.hands ? 1.66 : 1;
     zombies.update(dt, player, camera, onHit);
     effects(dt); hud(dt);
     if (player.health <= 0) die();
@@ -452,7 +521,7 @@ function draw() {
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000; last = now;
-  if (state === 'paused' || document.hidden) return;
+  if (state === 'paused' || state === 'shop' || document.hidden) return;
   tick(Math.min(raw, 0.05)); draw();
   // dynamic resolution keeps weak phones smooth
   if (raw > 1 / 36) { slow += raw; fast = 0; } else if (raw < 1 / 55) { fast += raw; slow = 0; }
@@ -470,7 +539,7 @@ async function boot() {
     resize(); seedZombies(); weapon.draw();
     setState('menu');
     requestAnimationFrame(frame);
-    if (new URLSearchParams(location.search).has('test')) window.__t = { player, game, zombies, weapon, world, camera, play, fire, spawnOne, draw, tick, setState, startWave, get state() { return state; } };
+    if (new URLSearchParams(location.search).has('test')) window.__t = { takePower, dropPower, openShop, powers, player, game, zombies, weapon, world, camera, play, fire, spawnOne, draw, tick, setState, startWave, get state() { return state; } };
   } catch (err) {
     console.error(err); $('loadtext').textContent = 'Yüklenemedi: ' + err.message + ' — sayfayı yenile.';
   }

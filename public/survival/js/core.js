@@ -43,6 +43,17 @@ function terrain(x, z) {
   return hills * flat + Math.max(0, d - WORLD_R) * 0.35;
 }
 
+export const BRIDGE = { x: -53.2, z: -5.9, half: 7, wide: 1.7 };
+export const PATHS = [[[0, 0], [-46, -5.9], [-61, -5.9], [-84, -10]], [[0, 0], [6, -60], [12, -82]], [[0, 0], [45, 16], [82, 29]], [[0, 34], [18, 47], [28, 53]]];
+export const CABINS = [{ x: -90, z: -11, rot: Math.PI / 2 }, { x: 33, z: 59, rot: -2.5 }, { x: 14, z: -90, rot: 0.1 }];
+export const SWAMP = { x: 86, z: 32, r: 17 };
+export const deckY = x => -0.42 + 0.62 * (1 - THREE.MathUtils.smoothstep(Math.abs(x - BRIDGE.x), 3.2, BRIDGE.half));
+/** what feet stand on: the ground, or the bridge deck over the creek */
+export function floor(x, z) {
+  const h = height(x, z);
+  return Math.abs(z - BRIDGE.z) < BRIDGE.wide && Math.abs(x - BRIDGE.x) < BRIDGE.half ? Math.max(h, deckY(x)) : h;
+}
+
 export const manager = new THREE.LoadingManager();
 export const gltfLoader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
 export const texLoader = new THREE.TextureLoader(manager);

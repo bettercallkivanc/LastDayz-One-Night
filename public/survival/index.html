@@ -68,12 +68,21 @@ body[data-state=playing] #hud{display:block}
 #t-aim{right:calc(204*var(--u));bottom:calc(68*var(--u))}
 #touch .sm{width:calc(64*var(--u));height:calc(64*var(--u));font-size:calc(12*var(--u))}
 #t-run{left:calc(232*var(--u));bottom:calc(112*var(--u))}#t-jump{right:calc(302*var(--u));bottom:calc(46*var(--u))}#t-eat{left:calc(232*var(--u));bottom:calc(30*var(--u))}
+#t-shop{right:calc(302*var(--u));bottom:calc(128*var(--u))}
 #t-use{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(60*var(--u));background:#8a6d1cee;touch-action:none}
 #t-use[hidden]{display:none}
 #stick{position:absolute;left:calc(70*var(--u));bottom:calc(46*var(--u));width:calc(134*var(--u));height:calc(134*var(--u));border-radius:50%;background:#0004;border:2px solid #fff4;pointer-events:none}
 #stick i{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#fff6}
 dialog{max-width:min(560px,92vw);max-height:80vh;overflow:auto;background:#10171a;color:#e8e4d8;border:1px solid #fff3;border-radius:10px;font-size:13px;touch-action:pan-y;user-select:text}
 dialog a{color:#9fd0ff}
+#score{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;font:800 15px system-ui;color:#ffd23c;text-shadow:0 1px 3px #000;white-space:nowrap}
+#shop{width:min(420px,88vw);max-height:90dvh;background:#0d1214f2;color:#eee;border:1px solid #fff3;border-radius:14px}
+#shop::backdrop{background:#000a}
+#shop h2{margin:0}
+#shop-list{display:grid;gap:6px;margin-bottom:10px}
+#shop button{width:100%;padding:5px;font-size:13px}
+#shop p{margin:4px 0}
+#shop button:disabled{opacity:.4}
 </style>
 </head>
 <body data-state="loading">
@@ -85,6 +94,7 @@ dialog a{color:#9fd0ff}
   <button id="t-light" class="rb"><svg viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v11h-4V10L8 7zM8 7h8"/></svg>FENER</button>
   <button id="t-aim" class="rb"><svg viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><circle cx="12" cy="12" r="2.5" class="f"/></svg>NİŞAN</button>
   <button id="t-run" class="rb sm">KOŞ</button><button id="t-jump" class="rb sm">ZIPLA</button><button id="t-eat" class="rb sm">YE <b id="food">2</b></button>
+  <button id="t-shop" class="rb sm">MARKET</button>
   <button id="t-use" hidden>KULLAN</button>
 </div>
 <div id="hud">
@@ -101,7 +111,7 @@ dialog a{color:#9fd0ff}
     <div class="panel" id="ammo"><div><b id="mag">30</b> / <span id="reserve">150</span></div><div id="clipbar"></div><div id="wave">DALGA 0 · KALAN 0 · ☠ 0</div></div>
   </div>
   <div class="bar" id="stamina" style="--c:#48a8e0"></div>
-  <div id="mission"></div><div id="ammostate"></div>
+  <div id="mission"></div><div id="score">★ <span id="points">0</span></div><div id="ammostate"></div>
   <div id="cross"></div><div id="hit">✕</div>
   <div id="prompt"></div><div id="toast"></div><div id="banner"></div>
 </div>
@@ -115,6 +125,7 @@ dialog a{color:#9fd0ff}
 </div>
 <div class="screen" id="paused"><h1>DURAKLADI</h1><button class="primary" id="resume">Devam et</button><div class="row opt">Saat: <span class="row" id="opt-time-2"></span></div><div class="row opt">Hava: <span class="row" id="opt-weather-2"></span></div><a class="btn" href="../">Ana menü</a></div>
 <div class="screen" id="dead"><h1><i>ÖLDÜN</i></h1><div id="dead-info"></div><button class="primary" id="again">Tekrar dene</button><a class="btn" href="../">Ana menü</a></div>
+<dialog id="shop"><form method="dialog"><h2>MARKET</h2><p>Puanın: <b id="points-2">0</b></p><div id="shop-list"></div><button>Oyuna dön</button></form></dialog>
 <dialog id="credits"><form method="dialog">
   <h2>LasZ</h2>
   <p><b>Geliştirici ekibi ve stüdyo:</b> Bettercallkivanc &amp; KvncNmm<br><b>Developers:</b> Bettercallkivanc, KvncNmm</p>
