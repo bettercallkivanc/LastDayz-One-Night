@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,maximum-scale=1">
+<title>LastZ — Hayatta Kalma</title>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#05090a;color:#e8e4d8;font:14px/1.45 system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#view,#touch,.screen{position:fixed;inset:0}
+canvas{display:block}
+button,a.btn{font:700 15px system-ui,sans-serif;color:#fff;background:#0009;border:1px solid #fff4;border-radius:8px;padding:12px 20px;cursor:pointer;text-decoration:none}
+button.primary{background:#a51c22;border-color:#e0505a;font-size:18px;padding:14px 36px}
+.screen{display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center;background:radial-gradient(#0003,#000d);z-index:10;overflow:auto;touch-action:pan-y}
+body[data-state=loading] #loading,body[data-state=menu] #menu,body[data-state=paused] #paused,body[data-state=dead] #dead{display:flex}
+#loading{background:#05090a}
+h1{margin:0;font-size:clamp(40px,11vw,86px);letter-spacing:.08em;text-shadow:0 4px 30px #000}
+h1 i{color:#d9323a;font-style:normal}
+.keys{max-width:520px;opacity:.75;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.opt{font-size:13px;gap:6px}.opt .row{gap:6px}.opt button{font-size:12px;padding:6px 10px}.opt button.on{background:#a51c22;border-color:#e0505a}
+#hud,#touch{display:none}
+body[data-state=playing] #hud{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2;--u:min(1px,.175vh,.08vw)}
+@media (min-height:500px) and (min-width:1000px){#hud,#touch{--u:1.25px!important}}
+#hud>*{position:absolute}
+.panel{background:#090b0ee0;border:2px solid #ffffff1f;border-radius:calc(14*var(--u));box-shadow:0 4px 14px #0008}
+.round{pointer-events:auto;display:grid;place-items:center;width:calc(58*var(--u));height:calc(58*var(--u));min-width:34px;min-height:34px;border-radius:50%;background:#16181ccc;border:1px solid #fff3;color:#fff;padding:0;font:700 calc(24*var(--u))/1 system-ui;text-decoration:none}
+#exit{left:max(calc(38*var(--u)),env(safe-area-inset-left));top:calc(26*var(--u))}
+#more{right:max(calc(38*var(--u)),env(safe-area-inset-right));top:calc(26*var(--u))}
+#left{left:max(calc(76*var(--u)),env(safe-area-inset-left));top:calc(116*var(--u));width:calc(184*var(--u));display:flex;flex-direction:column;align-items:center;gap:calc(6*var(--u))}
+#radar{width:calc(166*var(--u));height:calc(166*var(--u))}
+.tag{background:#0b0d10e6;border-radius:99px;padding:0 calc(26*var(--u));font:700 calc(13*var(--u))/1.7 system-ui;letter-spacing:.03em}
+#vitals{width:100%;box-sizing:border-box;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:calc(9*var(--u)) calc(9*var(--u));padding:calc(9*var(--u)) calc(11*var(--u));font:700 calc(15*var(--u)) system-ui}
+.bar{height:calc(11*var(--u));background:#fff2;border-radius:9px;overflow:hidden}
+.bar::after{content:"";display:block;height:100%;width:calc(var(--v,1)*100%);background:var(--c);border-radius:9px}
+#nav{left:50%;transform:translateX(-50%);top:calc(146*var(--u));width:calc(534*var(--u));text-align:center}
+#compass{display:block;width:100%;height:auto}
+#nav>div{display:flex;justify-content:center;gap:calc(8*var(--u));padding-bottom:calc(7*var(--u))}
+#nav span{background:#ffffff14;border-radius:calc(7*var(--u));padding:calc(2*var(--u)) calc(9*var(--u));font:700 calc(15*var(--u)) system-ui;white-space:nowrap}
+#right{right:max(calc(62*var(--u)),env(safe-area-inset-right));top:calc(146*var(--u));display:flex;flex-direction:column;align-items:flex-end;gap:calc(5*var(--u))}
+#pause{width:calc(44*var(--u));height:calc(44*var(--u))}
+#ammo{width:calc(218*var(--u));box-sizing:border-box;padding:calc(6*var(--u)) calc(13*var(--u)) calc(9*var(--u));text-align:right;font:600 calc(17*var(--u)) system-ui}
+#ammo b{font-size:calc(34*var(--u))}
+#clipbar{height:calc(8*var(--u));margin:calc(3*var(--u)) 0 calc(6*var(--u));background:repeating-linear-gradient(90deg,transparent 0 calc(100%/30 - 1.5px),#090b0e calc(100%/30 - 1.5px) calc(100%/30)),linear-gradient(90deg,#f2c21f calc(var(--v,1)*100%),#333 0)}
+#wave{font:700 calc(13.5*var(--u)) system-ui;text-align:center;white-space:nowrap}
+#stamina{left:50%;transform:translateX(-50%);bottom:calc(14*var(--u));width:calc(160*var(--u));height:calc(5*var(--u));opacity:.8}
+#mission{left:50%;top:calc(246*var(--u));transform:translateX(-50%);width:max-content;max-width:50vw;text-align:center;font:700 calc(14*var(--u)) system-ui;color:#ffd96a;text-shadow:0 1px 3px #000}
+#ammostate{left:50%;top:57%;transform:translateX(-50%);white-space:nowrap;font-weight:700;text-shadow:0 1px 3px #000}
+#cross{left:50%;top:50%;width:2px;height:2px;margin:-1px;background:#fff;box-shadow:0 -8px 0 0 #fff,0 -11px 0 0 #fff,0 8px 0 0 #fff,0 11px 0 0 #fff,-8px 0 0 0 #fff,-11px 0 0 0 #fff,8px 0 0 0 #fff,11px 0 0 0 #fff}
+#hit{left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;color:#fff;opacity:0}
+#hit.on{opacity:1}#hit.kill{color:#ff3b30;font-size:40px}
+#prompt{left:50%;top:64%;transform:translateX(-50%);white-space:nowrap;font-weight:700;background:linear-gradient(90deg,#8a6d1ccc calc(var(--k,0)*100%),#000a 0);padding:6px 12px}
+#prompt:empty{display:none}
+#toast{left:50%;top:71%;transform:translateX(-50%);white-space:nowrap;opacity:0;transition:opacity .2s;font-weight:600;text-shadow:0 1px 3px #000}
+#banner{left:0;right:0;top:31%;text-align:center;font-size:clamp(20px,4vw,40px);font-weight:900;letter-spacing:.18em;opacity:0;transition:opacity .5s;text-shadow:0 2px 12px #000}
+#toast.on,#banner.on{opacity:1}
+#touch{touch-action:none;z-index:3;--u:min(1px,.175vh,.08vw)}
+@media (pointer:coarse){body[data-state=playing] #touch{display:block}}
+@media (orientation:portrait){#hud,#touch{--u:.19vw!important}#nav{top:calc(92*var(--u))!important;width:52vw!important}#mission{top:calc(196*var(--u))!important}#left,#right{top:calc(230*var(--u))!important}#left{left:8px!important}#right{right:8px!important}}
+#touch .rb{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:calc(82*var(--u));height:calc(82*var(--u));border-radius:50%;padding:0;font:700 calc(13*var(--u)) system-ui;background:#15171bb8;border:2px solid #ffffff40;touch-action:none}
+#touch .rb svg{width:45%;height:45%;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;pointer-events:none}
+#touch .rb svg .f{fill:#fff;stroke:none}
+#touch .rb.on{background:#a51c22cc}
+#t-fire{right:max(calc(56*var(--u)),env(safe-area-inset-right));bottom:calc(62*var(--u));width:calc(134*var(--u))!important;height:calc(134*var(--u))!important;background:#c2252be0!important}
+#t-reload{right:calc(86*var(--u));bottom:calc(208*var(--u))}
+#t-light{right:calc(178*var(--u));bottom:calc(166*var(--u))}
+#t-aim{right:calc(204*var(--u));bottom:calc(68*var(--u))}
+#touch .sm{width:calc(64*var(--u));height:calc(64*var(--u));font-size:calc(12*var(--u))}
+#t-run{left:calc(232*var(--u));bottom:calc(112*var(--u))}#t-jump{right:calc(302*var(--u));bottom:calc(46*var(--u))}#t-eat{left:calc(232*var(--u));bottom:calc(30*var(--u))}
+#t-use{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(60*var(--u));background:#8a6d1cee;touch-action:none}
+#t-use[hidden]{display:none}
+#stick{position:absolute;left:calc(70*var(--u));bottom:calc(46*var(--u));width:calc(134*var(--u));height:calc(134*var(--u));border-radius:50%;background:#0004;border:2px solid #fff4;pointer-events:none}
+#stick i{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#fff6}
+dialog{max-width:min(560px,92vw);max-height:80vh;overflow:auto;background:#10171a;color:#e8e4d8;border:1px solid #fff3;border-radius:10px;font-size:13px;touch-action:pan-y;user-select:text}
+dialog a{color:#9fd0ff}
+</style>
+</head>
+<body data-state="loading">
+<div id="view"></div>
+<div id="touch">
+  <div id="stick"><i></i></div>
+  <button id="t-fire" class="rb" aria-label="Ateş"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" class="f"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></svg></button>
+  <button id="t-reload" class="rb"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.5-5.4M17 2v5h-5"/></svg>ŞARJÖR</button>
+  <button id="t-light" class="rb"><svg viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v11h-4V10L8 7zM8 7h8"/></svg>FENER</button>
+  <button id="t-aim" class="rb"><svg viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><circle cx="12" cy="12" r="2.5" class="f"/></svg>NİŞAN</button>
+  <button id="t-run" class="rb sm">KOŞ</button><button id="t-jump" class="rb sm">ZIPLA</button><button id="t-eat" class="rb sm">YE <b id="food">2</b></button>
+  <button id="t-use" hidden>KULLAN</button>
+</div>
+<div id="hud">
+  <a id="exit" class="round" href="../" aria-label="Çıkış">✕</a>
+  <button id="more" class="round" aria-label="Duraklat">•••</button>
+  <div id="left">
+    <canvas id="radar" width="264" height="264"></canvas>
+    <div class="tag">RADAR · 45 m</div>
+    <div class="panel" id="vitals"><span>♥</span><div class="bar" id="health" style="--c:#e8383c"></div><b id="hp">100</b><span>🍴</span><div class="bar" id="hunger" style="--c:#f2c21f"></div><b id="hg">100</b></div>
+  </div>
+  <div class="panel" id="nav"><canvas id="compass" width="900" height="78"></canvas><div><span id="coords">X 0 · Z 0</span><span id="clock">☀ 18:00</span><span id="camp">KAMP 0 m</span></div></div>
+  <div id="right">
+    <button id="pause" class="round" aria-label="Menü">≡</button>
+    <div class="panel" id="ammo"><div><b id="mag">30</b> / <span id="reserve">150</span></div><div id="clipbar"></div><div id="wave">DALGA 0 · KALAN 0 · ☠ 0</div></div>
+  </div>
+  <div class="bar" id="stamina" style="--c:#48a8e0"></div>
+  <div id="mission"></div><div id="ammostate"></div>
+  <div id="cross"></div><div id="hit">✕</div>
+  <div id="prompt"></div><div id="toast"></div><div id="banner"></div>
+</div>
+<div class="screen" id="loading"><h1>Last<i>Z</i></h1><div id="loadtext">Yükleniyor…</div></div>
+<div class="screen" id="menu">
+  <h1>Last<i>Z</i></h1><div>HAYATTA KALMA · Terk edilmiş üs</div>
+  <button class="primary" id="start">BAŞLA</button>
+  <div class="row opt">Saat: <span class="row" id="opt-time"></span></div><div class="row opt">Hava: <span class="row" id="opt-weather"></span></div>
+  <div class="keys">Bilgisayar: WASD yürü · Shift koş · Boşluk zıpla · Sol tık ateş · R şarjör · F fener · Sağ tık nişan · Q ye · E kullan · Esc duraklat<br>Mobil: telefonu yan tut. Sol çubukla yürü, sağ taraftan bak. NİŞAN ile nişan al.</div>
+  <div class="row"><a class="btn" href="../">Ana menü</a><button id="credits-btn">Credits</button></div>
+</div>
+<div class="screen" id="paused"><h1>DURAKLADI</h1><button class="primary" id="resume">Devam et</button><div class="row opt">Saat: <span class="row" id="opt-time-2"></span></div><div class="row opt">Hava: <span class="row" id="opt-weather-2"></span></div><a class="btn" href="../">Ana menü</a></div>
+<div class="screen" id="dead"><h1><i>ÖLDÜN</i></h1><div id="dead-info"></div><button class="primary" id="again">Tekrar dene</button><a class="btn" href="../">Ana menü</a></div>
+<dialog id="credits"><form method="dialog">
+  <h2>LastZ</h2>
+  <p><b>Geliştirici ekibi ve stüdyo:</b> Bettercallkivanc &amp; KvncNmm<br><b>Developers:</b> Bettercallkivanc, KvncNmm</p>
+  <p>© 2026 Bettercallkivanc &amp; KvncNmm. LastZ projesi, oyun tasarımı ve ekibin ürettiği içerik ekibe aittir.</p>
+  <p>Oyunda açık lisanslı üçüncü taraf modeller ve açık kaynak yazılımlar da kullanılmıştır. Bunların hakları kendi sahiplerine aittir:</p>
+  <p><b>Modeller</b> (Sketchfab). Değişiklik: haritadan parçalar ayrıldı, ölçeklendi ve yeniden yerleştirildi; zombinin ışık ayarları ve yürüyüş hareketi uyarlandı.</p>
+  <p><a href="https://sketchfab.com/3d-models/zombie-hazmat-49b3b4307f6a4d2386fdb02354158d04">Zombie Hazmat</a> — LxNazarov, CC BY 4.0<br>
+  <a href="https://sketchfab.com/3d-models/fps-ak-74m-animations-94be8385c402474cacd39bc096c6ca14">FPS AK-74m animations</a> — Cransh, CC BY 4.0<br>
+  <a href="https://sketchfab.com/3d-models/fence-0adbc93269c94b70b99d0627a3ee54f5">Fence</a> — ahmagh2e, CC BY 4.0<br>
+  <a href="https://sketchfab.com/3d-models/wall-door-19mb-cac51dfd82784736a726bba118e86de9">Wall Door</a> — ahmagh2e, CC BY 4.0<br>
+  <a href="https://sketchfab.com/3d-models/prototipo-speciale-police-95-low-poly-model-63aa215521334cef9c4d8c4c391252ad">Saba V12 '95 Interceptor</a> — DanielZhabotinsky, CC BY 4.0<br>
+  <a href="https://sketchfab.com/3d-models/crashed-abandoned-car-game-ready-66ef51a84c9843dda53bf0b4b9020011">Crashed Abandoned Car</a> — rashad-brahimli, CC BY 4.0<br>
+  <a href="https://sketchfab.com/3d-models/electric-box-c7bba1e774d94e67b410e4c9fdfdee34">Electric Box</a> — YannickGodeau, CC BY 4.0<br>
+  <a href="https://sketchfab.com/3d-models/wwii-air-trafic-control-tower-9e7f035ed7f4449593ad1bebe6ac71b1">WWII Air Traffic Control Tower</a> — standerwickd, CC BY 4.0</p>
+  <p>Kayalar, çim ve çiçekler: ez-tree (MIT, © Daniel Greenheck). Gökyüzü yaklaşımı: <a href="https://github.com/LucilleKarma/Realistic-Sky">Realistic-Sky</a> (MIT, © 2024 Dominic Karma; kod kopyalanmadan yeniden yazıldı). Çalılar: flo-bit (CC0). Harita derlemesi ve ses dosyaları: <a href="https://github.com/RohanVashisht1234/threejs-zombieshooter-game">Zeta Forces</a> (Rohan Vashisht, Alok Nair; sesler Pixabay). 3D motoru: three.js (MIT).</p>
+  <button>Kapat</button></form></dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
