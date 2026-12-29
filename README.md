@@ -1,12 +1,13 @@
-# LastZ — One Night
+# LasZ
 
 Tarayıcıda oynanan 3D hayatta kalma oyunu (Three.js).
 
 **Geliştirici ekibi ve stüdyo:** Bettercallkivanc & KvncNmm
 © 2026 Bettercallkivanc & KvncNmm
 
-- **Oyuna Başla:** orman modu (`src/`)
-- **Hayatta Kalma · Zombi:** dalga dalga zombili FPS (`public/survival/`, derleme gerektirmez)
+- **Ana lobi:** `index.html` + `src/lobby.js`
+- **Özel Oyun:** orman modu (`orman.html`, `src/`)
+- **Oyuna Başla / Hayatta Kalma:** dalga dalga zombili FPS (`public/survival/`, derleme gerektirmez)
 
 ```bash
 npm install

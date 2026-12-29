@@ -22,8 +22,11 @@ const lightTrees = {
 // the physics engine is a separate file; ask for it at once instead of when the loading reaches it
 const earlyPhysics = {
   name: 'early-physics',
-  transformIndexHtml: { order: 'post', handler: (html, { bundle }) => Object.keys(bundle || {}).filter(f => /rapier.*\.js$/.test(f))
+  transformIndexHtml: { order: 'post', handler: (html, { bundle, filename }) => Object.keys((filename.endsWith('orman.html') && bundle) || {}).filter(f => /rapier.*\.js$/.test(f))
     .map(f => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: './' + f }, injectTo: 'head' })) },
 };
 
-export default defineConfig({ plugins: [lightTrees, earlyPhysics] });
+export default defineConfig({
+  plugins: [lightTrees, earlyPhysics],
+  build: { rolldownOptions: { input: { lobby: 'index.html', orman: 'orman.html' } } },
+});

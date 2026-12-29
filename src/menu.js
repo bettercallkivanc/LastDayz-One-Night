@@ -11,12 +11,12 @@ export function createMenu(){
   const title = $('title');
   title.className = 'title zm';
   title.innerHTML = `<div class="load"><div class="bar"><i id="bar"></i></div><span id="step" role="status">Hazırlanıyor</span></div>
-    <nav class="zm-nav" aria-label="Ana menü"><h1>LASTZ<small>ONE NIGHT</small></h1>
-    <button type="button" id="enter">OYUNA BAŞLA</button><button type="button" id="zm-survival">HAYATTA KALMA · ZOMBİ</button><button type="button" id="title-settings">AYARLAR</button><button type="button" id="zm-credits">CREDITS</button><button type="button" id="zm-exit">OYUNDAN ÇIK</button>
+    <nav class="zm-nav" aria-label="Ana menü"><h1>LASZ<small>ORMAN</small></h1>
+    <button type="button" id="enter">OYUNA BAŞLA</button><button type="button" id="zm-survival">HAYATTA KALMA · ZOMBİ</button><button type="button" id="title-settings">AYARLAR</button><button type="button" id="zm-credits">CREDITS</button><button type="button" id="zm-exit">ANA LOBİ</button>
     <p id="zm-note" role="status"></p></nav>`;
   $('zm-survival').addEventListener('click', () => { location.href = './survival/index.html'; });
   $('zm-credits').addEventListener('click', () => { location.href = './credits.html'; });
-  $('zm-exit').addEventListener('click', () => { window.close(); $('zm-note').textContent = 'Tarayıcı buna izin vermiyor, sekmeyi kapatabilirsin.'; });
+  $('zm-exit').addEventListener('click', () => { location.href = './'; });
 
   let world = null, played = false, groanAt = 5, last = 0;
   const set = new THREE.Group(), figures = [], vines = [];

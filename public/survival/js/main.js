@@ -346,7 +346,7 @@ function seedZombies() {
 function die() {
   setState('dead');
   // share progress with the LasZ lobby's Battle Pass
-  try { const P = JSON.parse(localStorage.getItem('lasz.profile.v1')); if (P) { P.xp += player.kills * 20; P.games++; localStorage.setItem('lasz.profile.v1', JSON.stringify(P)); } } catch { /* storage blocked */ }
+  try { const P = JSON.parse(localStorage.getItem('lasz.profile.v1')); if (P) { P.xp += player.kills * 20; localStorage.setItem('lasz.profile.v1', JSON.stringify(P)); } } catch { /* storage blocked */ }
   $('dead-info').textContent = `${game.wave}. dalga · ${player.kills} zombi · +${player.kills * 20} XP`;
 }
 

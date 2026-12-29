@@ -112,7 +112,7 @@ export function createLobby({ openSettings, ready }){
   hot('Günlük Ödül', 30, 210, 110, 125, daily); hot('Görevler', 30, 340, 110, 105, quests('Görevler')); hot('Başarımlar', 30, 450, 110, 95, quests('Başarımlar')); hot('Etkinlikler', 30, 550, 110, 108, event);
   hot('Battle Pass', 27, 695, 300, 154, pass);
   hot('Oyuna Başla', 665, 700, 470, 165, null, 'enter');
-  hot('Çok Oyunculu', 402, 916, 255, 176, soon('Çok oyunculu mod')); hot('Hayatta Kalma', 660, 916, 245, 176, soon('Dalga modu')); hot('Özel Oyun: dünyanı ayarla', 904, 916, 243, 176, () => { openSettings(); $('tab-world')?.click(); });
+  hot('Çok Oyunculu', 402, 916, 255, 176, soon('Çok oyunculu mod')); hot('Hayatta Kalma', 660, 916, 245, 176, () => { location.href = './survival/index.html'; }); hot('Özel Oyun: dünyanı ayarla', 904, 916, 243, 176, () => { location.href = './orman.html'; });
   hot('Ana Sayfa', 100, 1145, 218, 85, () => panel.close()); hot('Envanter', 322, 1145, 192, 85, inventory('Envanter', () => true)); hot('Silahlar', 518, 1145, 190, 85, inventory('Silahlar', weapons)); hot('İstatistik', 712, 1145, 190, 85, stats); hot('Arkadaşlar', 906, 1145, 185, 85, soon('Arkadaşlar'));
   hot('Sohbet', 40, 1265, 460, 50, soon('Sohbet')); hot('Tam ekran', 1092, 1262, 58, 56, full);
   // hidden hook so the pause-menu code can still open the settings from the lobby
