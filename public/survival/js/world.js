@@ -246,7 +246,7 @@ async function buildPlants(scene) {
 
 // ---------- the abandoned military base, built from the reference game's map models ----------
 async function buildBase(scene) {
-  const map = await gltfLoader.loadAsync('assets/base_props.glb'); map.scene.updateMatrixWorld(true);
+  const map = await gltfLoader.loadAsync('assets/map.glb'); map.scene.updateMatrixWorld(true);
   const meshes = []; map.scene.traverse(o => o.isMesh && meshes.push(o));
   /** cut the triangles of some materials inside a region of the original map into a new object standing on the origin */
   function prop(names, region) {
@@ -310,6 +310,12 @@ async function buildBase(scene) {
     lamps.push({ sprite, light });
   }
   const panel = put(box, 17, 8, 0.42, -Math.PI / 2);
+
+  // the original map's sandbags and brick wall
+  const bags = prop(['sandbag.002'], [-16, 4, 16, 26]), bags2 = prop(['sandbag2'], [18, 30, 18, 30]), brick = prop(['wall.001'], [30, 40, -450, -430]);
+  for (const [x, z, r] of [[-7, 19, 0], [9, -13, 0.3], [-17, 1, Math.PI / 2]]) put(bags, x, z, 0.55, r);
+  if (bags2.group.children.length) put(bags2, 14, 22, 0.35, 0.6);
+  for (const [x, z, r] of [[24, -14, 0.25], [-24, 13, -0.2], [OUTPOST.x - 9, OUTPOST.z - 4, 0.1]]) put(brick, x, z, 0.4, r);
 
   // ruined barracks: broken concrete walls with door and window gaps, using the map's concrete texture
   let concrete; slab.group.traverse(o => { if (o.isMesh && o.material.map) concrete = o.material.map; });
